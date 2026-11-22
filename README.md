@@ -12,7 +12,6 @@ A personal collection of skills for [Claude Code](https://claude.com/claude-code
 | [commit](./skills/commit/SKILL.md) | Stage and commit changes using [Conventional Commits](https://www.conventionalcommits.org) |
 | [premortem](./skills/premortem/SKILL.md) | Run a premortem before starting a task — assume it failed, surface why, and fix the gaps first |
 | [six-thinking-hats](./skills/six-thinking-hats/SKILL.md) | Review or stress-test an idea from six parallel perspectives (de Bono's Six Thinking Hats) |
-| [with-journal](./skills/with-journal/SKILL.md) | Inject journalling instructions into a project's agent-instruction files so the agent keeps a persistent work journal in `docs/journal` |
 
 ## Install
 

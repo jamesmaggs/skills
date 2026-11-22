@@ -34,11 +34,6 @@
       "name": "six-thinking-hats",
       "source": "./skills/six-thinking-hats",
       "description": "Review or stress-test an idea from six parallel perspectives (de Bono's Six Thinking Hats)."
-    },
-    {
-      "name": "with-journal",
-      "source": "./skills/with-journal",
-      "description": "Inject work-journal instructions into a project's agent-instruction files so the agent keeps a persistent journal"
     }
   ]
 }
