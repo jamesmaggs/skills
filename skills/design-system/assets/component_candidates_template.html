@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[System name] — [component] candidates</title>
+<!--
+Fill this page, then delete every comment and [bracketed] instruction.
+- tokens.css (rendered beside this page) supplies the system's tokens under their final names; style
+  with them following assets/specimen_template.html. :root declares only proposed new tokens, under the
+  names they would get (--color-success), marked /* new */, with their second-mode values in the
+  [data-mode] rule.
+- One Google Fonts <link> requesting the families and weights the system's typography tokens use.
+- With two modes, start <body> with data-mode set to the default mode and label the toggle with the
+  other mode. With one mode, delete the toggle and its script.
+- The reference row shows an existing component so candidates are judged in context: paste its
+  fragment and <style> from docs/design/specimens/, or style it from its DESIGN.md entry if it has
+  none (the primary button unless a closer relative exists).
+- Style each candidate as .cN .thing. Draw states as classes (.is-hover, .is-focus, .is-disabled,
+  .is-error, .is-selected, .is-loading) so every state is visible at once.
+- Repeat the states row once per variant. Keep the markup identical across candidates; vary only
+  the .cN rules and the candidate header text.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=[Family+One:wght@400;600]&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  :root {
+    /* --color-success: #RRGGBB;  new — 4.8:1 on surface */
+  }
+  /* [data-mode="dark"] { --color-success: #RRGGBB; }  new */
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-surface); color: var(--color-on-surface); font-family: var(--font-body-md), sans-serif; font-size: var(--text-body-md); }
+  header.page { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; }
+  header.page h1 { font-size: 22px; margin: 0; }
+  main { display: flex; flex-direction: column; gap: 32px; padding: 0 24px 24px; }
+  section { display: flex; flex-direction: column; gap: 12px; }
+  section > h2 { font-size: 16px; margin: 0; }
+  .note { margin: 0; font-size: 13px; color: var(--color-muted); }
+  .new-token { margin: 0; font-size: 13px; padding: 6px 10px; border-left: 3px solid var(--color-primary); }
+  .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; align-items: start; }
+  .states figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .states figcaption { font-size: 12px; color: var(--color-muted); }
+
+  /* [Reference component's specimen CSS, pasted from docs/design/specimens/] */
+
+  .c1 .thing { /* [candidate A: base style] */ }
+  .c1 .thing.is-hover { }
+  .c1 .thing.is-focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .c1 .thing.is-disabled { }
+</style>
+</head>
+<body data-mode="light">
+<header class="page">
+  <h1>[Component] for [System name] — which is closest?</h1>
+  <button type="button" id="mode-toggle">Switch to dark</button>
+</header>
+
+<main>
+  <section class="ref">
+    <h2>Reference — [existing component]</h2>
+    <div class="states">
+      <figure>[Reference component's fragment]<figcaption>[component-name]</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- Repeat this section for .c2 and .c3. -->
+  <section class="candidate c1">
+    <h2>A — [Label naming the treatment]</h2>
+    <p class="note">Tokens: [backgroundColor, textColor, typography, rounded, padding it uses]</p>
+    <p class="new-token">[Only when proposing one] New token: [name] [#RRGGBB] ([n]:1 on [surface]) — [why no existing token fits]</p>
+    <h3 class="note">[Variant name]</h3>
+    <div class="states">
+      <figure><span class="thing">[Content]</span><figcaption>default</figcaption></figure>
+      <figure><span class="thing is-hover">[Content]</span><figcaption>hover</figcaption></figure>
+      <figure><span class="thing is-focus">[Content]</span><figcaption>focus</figcaption></figure>
+      <figure><span class="thing is-disabled">[Content]</span><figcaption>disabled</figcaption></figure>
+    </div>
+  </section>
+</main>
+
+<script>
+  const toggle = document.getElementById('mode-toggle');
+  const modes = ['light', 'dark'];
+  toggle.addEventListener('click', () => {
+    const next = modes.find(m => m !== document.body.dataset.mode);
+    toggle.textContent = `Switch to ${document.body.dataset.mode}`;
+    document.body.dataset.mode = next;
+  });
+</script>
+</body>
+</html>

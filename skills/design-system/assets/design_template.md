@@ -86,7 +86,7 @@ Tokens
 - Give `border-strong` at least 3:1 contrast against every surface an input sits on.
 - Give components only these properties: backgroundColor, textColor, typography, rounded, padding, size, height, width. Reference tokens as "{group.token}". Padding takes one value or a quoted "vertical horizontal" pair.
 - Keep `mono-md` only when the product shows IDs, timestamps, figures, or code; reference it from the component that shows them.
-- Give every component's backgroundColor/textColor pair a contrast ratio of at least 4.5:1, or the user's stricter target; disabled states are exempt.
+- Give every component's backgroundColor/textColor pair a contrast ratio of at least 4.5:1, or the user's stricter target, disabled states included: the linter checks every pair.
 - Cover at least: page, button-primary, button-secondary, input, input-error, card, and an error message, plus hover and disabled states where they differ.
 - Describe motion in the Motion section's prose only; add no `motion` token map.
 - Use the token names above where they fit; add more where the system needs them. Delete any you don't use.
@@ -137,6 +137,8 @@ Sections
 - **Numbers, dates, and units:** [Formats for dates, times, numbers, and units]
 
 ## Components
+
+Each component's specimen in `docs/design/specimens/` is its reference implementation: build from its markup and CSS, with `docs/design/tokens.css` loaded.
 
 [One bullet per component: shape, colour tokens, typography, padding, and its states, ending with its rendered specimen, e.g. `@docs/design/components.html#button-primary`.]
 

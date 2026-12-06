@@ -1,6 +1,6 @@
 ---
 name: design-system
-description: Designs a new visual design system through an interview and a rendered three-candidate preview, producing a spec-valid DESIGN.md in the project root and HTML summary pages in docs/design. Also refreshes those pages from an existing DESIGN.md.
+description: Designs a new visual design system through an interview and a rendered three-candidate preview, producing a spec-valid DESIGN.md in the project root, with HTML summary pages and reference component specimens in docs/design. Also refreshes those pages, or adds a component, for an existing DESIGN.md.
 disable-model-invocation: true
 compatibility: Requires Python 3.9+, Node.js with npx, for the @google/design.md linter, and a web browser to view the pages.
 ---
@@ -11,7 +11,7 @@ Design a new visual system from scratch: interview, three rendered candidates, a
 
 ## Step 1: Check the project
 
-If `DESIGN.md` exists in the project root, ask whether to **replace** it with a fresh design system or **refresh** its summary pages. For refresh, go straight to Step 6. Stop if the user wants neither.
+If `DESIGN.md` exists in the project root, ask whether to **replace** it with a fresh design system, **refresh** its summary pages, or **add a component** to it, unless the request already says which. For refresh, go straight to Step 6. To add a component, follow [references/add-component.md](references/add-component.md) instead of Steps 2–7. Stop if the user wants none of these.
 
 Read `VOICE.md` from the project root if it exists.
 
@@ -53,15 +53,19 @@ Open the page in the browser and ask which candidate is closest. Let the user pi
 
 Fill `assets/design_template.md` from the chosen candidate, following its inline rules for tokens and each section, and save it as `DESIGN.md` in the project root. Ground every value and guideline in the interview and the chosen candidate.
 
+Then write the specimens: for each component family (entries sharing a name's first word: `button-primary` and `button-secondary-hover` are family `button`) copy `assets/specimen_template.html` to `docs/design/specimens/<family>.html` and fill it from the chosen candidate, following its comments. Every component in the front matter needs a fragment.
+
 ## Step 6: Render and validate
 
-1. Run `python3 scripts/render_pages.py DESIGN.md docs/design/` (the script path is relative to this skill). It writes `docs/design/index.html` and `docs/design/components.html` and reports any front-matter problem or `@docs/design/components.html#name` reference that names no component.
+1. Run `python3 scripts/render_pages.py DESIGN.md docs/design/` (the script path is relative to this skill). It writes `docs/design/tokens.css`, `index.html`, and `components.html`, and reports front-matter problems, `@docs/design/components.html#name` references that name no component, specimens that break the template's rules, and components without a specimen.
 2. Run `npx @google/design.md lint DESIGN.md`.
 
 After any fix to `DESIGN.md`, repeat both. **Stop when** the renderer exits 0 and the lint summary shows 0 errors and 0 warnings; info findings may remain.
 
-On refresh, fix renderer errors only. Show the user any lint errors and warnings and change `DESIGN.md` for them only with the user's agreement.
+If components that existed before this session have no specimen, offer to write them from `DESIGN.md`'s tokens and Components prose; if the user declines, that `no specimen` finding may remain.
+
+On refresh, fix renderer errors only. Show the user any lint errors and warnings and change `DESIGN.md` for them only with the user's agreement; any the user declines may remain.
 
 ## Step 7: Tidy up
 
-Delete `docs/design/candidates.html` if it exists. Tell the user `DESIGN.md` is ready and point them to `docs/design/index.html`. If `VOICE.md` exists, name any answer from this session that contradicts it.
+Delete `docs/design/candidates.html` if it exists. Tell the user `DESIGN.md` is ready and point them to `docs/design/index.html` and `docs/design/components.html`. If `VOICE.md` exists, name any answer from this session that contradicts it.

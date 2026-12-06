@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""Render a DESIGN.md into two visual reference pages.
+"""Render a DESIGN.md into visual reference pages and a token stylesheet.
 
+  tokens.css       every token as a CSS custom property: the names
+                   `design.md export --format css-vars` uses for colours,
+                   spacing and radii, Tailwind's names for typography, and a
+                   `[data-mode]` switch to the second colour mode
   index.html       the system at a glance: colours, type scale, spacing, radii
-  components.html  every component token rendered once, each wrapped in a
-                   `<!-- COMPONENT: name -->` marker with a matching id, so
-                   DESIGN.md can reference `@docs/design/components.html#name`
+  components.html  every component, each wrapped in a `<!-- COMPONENT: name -->`
+                   marker with a matching id, so DESIGN.md can reference
+                   `@docs/design/components.html#name`
+
+Components are drawn from specimens: `<output-dir>/specimens/<family>.html`
+files holding one `<template data-component="name">` fragment per component
+and `<style>` blocks that use only tokens.css variables. A component without a
+fragment is drawn from its tokens instead, and reported.
 
 The front matter is read with a deliberately small YAML subset: nested block
 mappings of plain or quoted scalars, the shape design_template.md writes. Any
@@ -15,9 +24,10 @@ Usage:
   python3 render_pages.py <DESIGN.md> <output-dir>
 
 Exit codes:
-  0 = pages written
-  1 = DESIGN.md could not be parsed, or a components.html reference in it
-      names a component that does not exist (pages are still written)
+  0 = pages written, every component drawn from a valid specimen
+  1 = DESIGN.md could not be parsed (nothing written); or a components.html
+      reference names no component, a specimen breaks the rules, or a
+      component has no specimen (pages are still written)
   2 = usage error or unreadable file
 """
 import html
@@ -301,6 +311,99 @@ def broken_references(system: DesignSystem, design_path: str, out_dir: str) -> L
             and fragment not in names]
 
 
+# --- Tokens and specimens ----------------------------------------------------
+
+TAILWIND_TYPOGRAPHY = (("fontFamily", "font"), ("fontSize", "text"), ("lineHeight", "text-{}--line-height"),
+                       ("letterSpacing", "tracking"), ("fontWeight", "font-weight"))
+TEMPLATE = re.compile(r'<template\s+data-component="([^"]+)"\s*>(.*?)</template>', re.S)
+STYLE_BLOCK = re.compile(r"<style[^>]*>(.*?)</style>", re.S)
+STYLE_ATTR = re.compile(r'style="([^"]*)"')
+VAR_USE = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)")
+VAR_DECLARED = re.compile(r"(--[A-Za-z0-9_-]+)\s*:")
+LITERAL_COLOUR = re.compile(r"#[0-9A-Fa-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(")
+
+
+def token_variables(system: DesignSystem) -> Dict[str, str]:
+    """Every tokens.css custom property in the default mode, in export order."""
+    out: Dict[str, str] = {}
+    for s in system.swatches:
+        out[f"--color-{s.mode + '-' if s.mode else ''}{s.token}"] = s.value
+    out.update({f"--spacing-{k}": v for k, v in system.spacing.items()})
+    out.update({f"--rounded-{k}": v for k, v in system.rounded.items()})
+    for token, spec in system.typography.items():
+        for prop, name in TAILWIND_TYPOGRAPHY:
+            if prop in spec:
+                var = f"--{name.format(token)}" if "{}" in name else f"--{name}-{token}"
+                out[var] = f'"{spec[prop]}"' if prop == "fontFamily" else spec[prop]
+    return out
+
+
+def render_tokens(system: DesignSystem) -> str:
+    lines = [f"  {k}: {v};" for k, v in token_variables(system).items()]
+    css = ":root {\n" + "\n".join(lines) + "\n}\n"
+    alt = system.alternate_mode
+    if alt:
+        switch = [f"  --color-{s.token}: var(--color-{alt}-{s.token});" for s in system.swatches if s.mode == alt]
+        css += f'[data-mode="{alt}"] {{\n' + "\n".join(switch) + "\n}\n"
+    return css
+
+
+@dataclass(frozen=True)
+class Specimens:
+    styles: List[Tuple[str, str]]          # (file, css)
+    fragments: Dict[str, Tuple[str, str]]  # component -> (file, html)
+    problems: List[str]
+
+
+def load_specimens(system: DesignSystem, folder: str) -> Specimens:
+    names = {c.name for c in system.components}
+    defined = set(token_variables(system))
+    alt = system.alternate_mode
+    styles: List[Tuple[str, str]] = []
+    fragments: Dict[str, Tuple[str, str]] = {}
+    problems: List[str] = []
+    files = sorted(f for f in os.listdir(folder) if f.endswith(".html")) if os.path.isdir(folder) else []
+    for file in files:
+        rel = f"specimens/{file}"
+        with open(os.path.join(folder, file), encoding="utf-8") as f:
+            text = f.read()
+        css = [m.group(1) for m in STYLE_BLOCK.finditer(text)]
+        styles += [(rel, block) for block in css]
+        css += [m.group(1) for m in STYLE_ATTR.finditer(text)]
+        own = {v for block in css for v in VAR_DECLARED.findall(block)}
+        for block in css:
+            if LITERAL_COLOUR.search(block):
+                problems.append(f"{rel}: hard-coded colour `{LITERAL_COLOUR.search(block).group(0)}`; use a --color-* variable")
+            for var in sorted(set(VAR_USE.findall(block)) - own):
+                if alt and var.startswith(f"--color-{alt}-"):
+                    problems.append(f"{rel}: `{var}` names a mode; use `--color-{var[len(alt) + 9:]}`, which follows the mode")
+                elif var not in defined:
+                    problems.append(f"{rel}: `{var}` is not defined in tokens.css")
+        for match in TEMPLATE.finditer(text):
+            name = match.group(1)
+            if name not in names:
+                problems.append(f"{rel}: `{name}` names no component")
+            elif name in fragments:
+                problems.append(f"{rel}: `{name}` already has a fragment in {fragments[name][0]}")
+            else:
+                fragments[name] = (rel, match.group(2).strip())
+    return Specimens(styles, fragments, problems)
+
+
+def fragment_for(component: Component, specimens: Specimens, system: DesignSystem) -> Optional[Tuple[str, str]]:
+    """A component's own fragment; a second-mode entry falls back to its default-mode twin."""
+    if component.name in specimens.fragments:
+        return specimens.fragments[component.name]
+    suffix = f"-{system.alternate_mode}"
+    if system.alternate_mode and component.name.endswith(suffix):
+        return specimens.fragments.get(component.name[: -len(suffix)])
+    return None
+
+
+def missing_specimens(system: DesignSystem, specimens: Specimens) -> List[str]:
+    return [c.name for c in system.components if not fragment_for(c, specimens, system)]
+
+
 # --- Rendering ---------------------------------------------------------------
 
 e = html.escape
@@ -314,6 +417,7 @@ PAGE_CSS = """
   nav a, header a { color: inherit; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin: 40px 0 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+  .grid.components { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .swatch div { height: 64px; border-radius: 8px; border: 1px solid rgb(128 128 128 / .3); }
   .swatch p, figcaption { margin: 6px 0 0; font: 12px/1.4 ui-monospace, monospace; opacity: .8; }
   .type-row { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 16px 0; border-top: 1px solid rgb(128 128 128 / .25); }
@@ -323,9 +427,10 @@ PAGE_CSS = """
   .radius { width: 72px; height: 72px; border: 2px solid currentColor; opacity: .7; }
   .component { margin: 0; padding: 16px; border: 1px dashed rgb(128 128 128 / .35); border-radius: 8px; min-width: 0; overflow: hidden; }
   .component > .specimen { min-height: 40px; display: flex; align-items: center; }
-  .component button, .component input { border: 0; font: inherit; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .component label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; }
-  .component .rule { width: 100%; }
+  .fallback button, .fallback input { border: 0; font: inherit; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .fallback label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; }
+  .fallback .rule { width: 100%; }
+  .component .source { opacity: .6; }
   .unloaded::after { content: " (not loaded from Google Fonts)"; font: 11px ui-monospace, monospace; opacity: .7; }
 """
 
@@ -397,7 +502,7 @@ def mode_css(system: DesignSystem) -> str:
     return "\n  ".join(rules)
 
 
-def page(system: DesignSystem, title: str, nav: str, content: str) -> str:
+def page(system: DesignSystem, title: str, nav: str, content: str, head: str = "") -> str:
     toggle, script = "", FONT_CHECK_JS
     if system.default_mode:
         toggle = f'<button type="button" id="mode-toggle">Switch to {e(system.alternate_mode)}</button>'
@@ -409,7 +514,7 @@ def page(system: DesignSystem, title: str, nav: str, content: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(system.name)} — {e(title)}</title>
-{font_links(system)}
+{font_links(system)}{head}
 <style>{PAGE_CSS}
   {mode_css(system)}
 </style>
@@ -473,24 +578,37 @@ def specimen(component: Component) -> str:
     return f'<div style="{style}">{name}</div>'
 
 
-def render_components(system: DesignSystem) -> str:
+def render_components(system: DesignSystem, specimens: Optional[Specimens] = None) -> str:
+    specimens = specimens or Specimens([], {}, [])
     figures = []
     for c in system.components:
         tokens = ", ".join(f"{k}: {v if isinstance(v, str) else 'composite'}" for k, v in c.properties.items())
+        found = fragment_for(c, specimens, system)
+        if found:
+            drawing = f'<div class="specimen">{found[1]}</div>'
+            source = f'<br><span class="source">{e(found[0])}</span>'
+        else:
+            drawing = f'<div class="specimen fallback">{specimen(c)}</div>'
+            source = '<br><span class="source">no specimen: drawn from tokens</span>'
         figures.append(
             f'<!-- COMPONENT: {e(c.name)} -->\n'
             f'<figure class="component" id="{e(c.name)}"{mode_attr(c.mode)}>'
-            f'<div class="specimen">{specimen(c)}</div>'
-            f'<figcaption>{e(c.name)}<br>{e(tokens)}</figcaption></figure>')
-    content = f'<div class="grid">{"".join(figures)}</div>'
-    return page(system, "Components", '<a href="index.html">← Overview</a>', content)
+            f'{drawing}<figcaption>{e(c.name)}<br>{e(tokens)}{source}</figcaption></figure>')
+    head = '\n<link rel="stylesheet" href="tokens.css">' + "".join(
+        f'\n<style data-specimen="{e(file)}">{css}</style>' for file, css in specimens.styles)
+    content = f'<div class="grid components">{"".join(figures)}</div>'
+    return page(system, "Components", '<a href="index.html">← Overview</a>', content, head)
 
 
-def write_pages(system: DesignSystem, out_dir: str) -> None:
+def write_pages(system: DesignSystem, out_dir: str) -> Specimens:
     os.makedirs(out_dir, exist_ok=True)
-    for name, text in (("index.html", render_index(system)), ("components.html", render_components(system))):
+    specimens = load_specimens(system, os.path.join(out_dir, "specimens"))
+    pages = (("tokens.css", render_tokens(system)), ("index.html", render_index(system)),
+             ("components.html", render_components(system, specimens)))
+    for name, text in pages:
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             f.write(text)
+    return specimens
 
 
 def main(argv: List[str]) -> int:
@@ -510,13 +628,18 @@ def main(argv: List[str]) -> int:
         where = f":{err.line}" if err.line else ""
         print(f"{design_path}{where}: {err}", file=sys.stderr)
         return 1
-    write_pages(system, out_dir)
-    broken = broken_references(system, design_path, out_dir)
-    for problem in broken:
-        print(f"{design_path}: {problem}", file=sys.stderr)
-    print(f"Wrote {os.path.join(out_dir, 'index.html')} and {os.path.join(out_dir, 'components.html')} "
-          f"({len(system.components)} components)")
-    return 1 if broken else 0
+    specimens = write_pages(system, out_dir)
+    problems = [f"{design_path}: {p}" for p in broken_references(system, design_path, out_dir)]
+    problems += [os.path.join(out_dir, p) for p in specimens.problems]
+    missing = missing_specimens(system, specimens)
+    if missing:
+        problems.append(f"no specimen for: {', '.join(missing)}")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    written = ", ".join(os.path.join(out_dir, n) for n in ("tokens.css", "index.html", "components.html"))
+    print(f"Wrote {written} ({len(system.components)} components, "
+          f"{len(system.components) - len(missing)} from specimens)")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

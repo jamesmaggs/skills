@@ -1,7 +1,7 @@
 {
   "name": "design-system",
-  "description": "Design a visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md with HTML summary pages",
-  "version": "0.2.0",
+  "description": "Design a visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md with HTML summary pages and reference component specimens; add components to an existing one",
+  "version": "0.3.0",
   "author": {
     "name": "James Maggs"
   },

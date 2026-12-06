@@ -28,7 +28,7 @@
     {
       "name": "design-system",
       "source": "./skills/design-system",
-      "description": "Design a visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md with HTML summary pages"
+      "description": "Design a visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md with HTML summary pages and reference component specimens; add components to an existing one"
     },
     {
       "name": "premortem",

@@ -199,35 +199,130 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("<script>x", rp.render_index(hostile))
 
 
+# One fragment per default-mode component; button-primary-dark falls back to button-primary.
+FULL_SPECIMENS = textwrap.dedent("""\
+    <style>
+      .button { font-family: var(--font-body-md), sans-serif; background: var(--color-primary);
+                color: var(--color-surface); padding: var(--spacing-md); border-radius: var(--rounded-md); }
+      .badge { --badge-ink: var(--color-primary); color: var(--badge-ink); }
+      .rule { height: 1px; background: var(--color-border); }
+    </style>
+    <template data-component="button-primary"><button class="button">Save</button></template>
+    <template data-component="input"><input class="button"></template>
+    <template data-component="card"><div class="button">Card</div></template>
+    <template data-component="divider"><hr class="rule"></template>
+    <template data-component="badge"><span class="badge">New</span></template>
+    """)
+
+
+def specimens_for(text, files):
+    """Load specimens from a temp folder holding `files` ({name: html})."""
+    system = rp.parse_design(text)
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, html_text in files.items():
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                f.write(html_text)
+        return system, rp.load_specimens(system, tmp)
+
+
+class TokensTest(unittest.TestCase):
+    def test_names_match_the_design_md_exports(self):
+        variables = rp.token_variables(rp.parse_design(TWO_MODES))
+        self.assertEqual(variables["--color-primary"], "#1F4ED8")
+        self.assertEqual(variables["--color-dark-primary"], "#8AB4F8")
+        self.assertEqual(variables["--spacing-md"], "16px")
+        self.assertEqual(variables["--rounded-md"], "8px")
+        self.assertEqual(variables["--font-body-md"], '"Inter"')
+        self.assertEqual(variables["--text-body-md"], "16px")
+        self.assertEqual(variables["--font-weight-body-md"], "400")
+        self.assertEqual(variables["--tracking-body-md"], "-0.01em")
+
+    def test_line_height_uses_tailwinds_text_modifier_name(self):
+        variables = rp.token_variables(rp.parse_design(TWO_MODES.replace(
+            "    fontWeight: 400\n", "    fontWeight: 400\n    lineHeight: 1.5\n")))
+        self.assertEqual(variables["--text-body-md--line-height"], "1.5")
+
+    def test_second_mode_switches_the_mode_neutral_names(self):
+        css = rp.render_tokens(rp.parse_design(TWO_MODES))
+        self.assertIn('[data-mode="dark"] {', css)
+        self.assertIn("--color-primary: var(--color-dark-primary);", css)
+
+
+class SpecimensTest(unittest.TestCase):
+    def test_fragments_are_embedded_and_second_mode_falls_back_to_its_twin(self):
+        system, specimens = specimens_for(TWO_MODES, {"all.html": FULL_SPECIMENS})
+        self.assertEqual(specimens.problems, [])
+        self.assertEqual(rp.missing_specimens(system, specimens), [])
+        page = rp.render_components(system, specimens)
+        self.assertIn('<link rel="stylesheet" href="tokens.css">', page)
+        self.assertIn('<style data-specimen="specimens/all.html">', page)
+        dark = page[page.index('id="button-primary-dark"'):]
+        self.assertIn('<button class="button">Save</button>', dark[:dark.index("</figure>")])
+
+    def test_missing_fragments_are_listed_and_drawn_from_tokens(self):
+        system, specimens = specimens_for(TWO_MODES, {})
+        self.assertIn("badge", rp.missing_specimens(system, specimens))
+        self.assertIn("no specimen: drawn from tokens", rp.render_components(system, specimens))
+
+    def test_rejects_specimens_that_break_the_rules(self):
+        cases = {
+            "<style>.x { color: #FF0000; }</style>": "hard-coded colour `#FF0000`",
+            '<template data-component="badge"><b style="color: rgb(1,2,3)">x</b></template>': "hard-coded colour `rgb(`",
+            "<style>.x { color: var(--color-nope); }</style>": "`--color-nope` is not defined",
+            "<style>.x { color: var(--color-dark-primary); }</style>": "use `--color-primary`",
+            '<template data-component="ghost">x</template>': "`ghost` names no component",
+        }
+        for text, message in cases.items():
+            with self.subTest(text=text):
+                _, specimens = specimens_for(TWO_MODES, {"x.html": text})
+                self.assertTrue(any(message in p for p in specimens.problems), specimens.problems)
+
+    def test_rejects_a_second_fragment_for_one_component(self):
+        frag = '<template data-component="badge">x</template>'
+        _, specimens = specimens_for(TWO_MODES, {"a.html": frag, "b.html": frag})
+        self.assertIn("specimens/b.html: `badge` already has a fragment in specimens/a.html", specimens.problems)
+
+
 class CliTest(unittest.TestCase):
-    def run_cli(self, text, out_suffix=""):
+    def run_cli(self, text, out_suffix="", specimens=FULL_SPECIMENS):
         with tempfile.TemporaryDirectory() as tmp:
             design = os.path.join(tmp, "DESIGN.md")
             with open(design, "w", encoding="utf-8") as f:
                 f.write(text)
-            out = os.path.join(tmp, "docs", "design") + out_suffix
-            result = subprocess.run([sys.executable, SCRIPT, design, out], capture_output=True, text=True)
+            out = os.path.join(tmp, "docs", "design")
+            if specimens:
+                os.makedirs(os.path.join(out, "specimens"))
+                with open(os.path.join(out, "specimens", "all.html"), "w", encoding="utf-8") as f:
+                    f.write(specimens)
+            result = subprocess.run([sys.executable, SCRIPT, design, out + out_suffix], capture_output=True, text=True)
             written = sorted(os.listdir(out)) if os.path.isdir(out) else []
             return result, written
 
-    def test_writes_both_pages(self):
+    def test_writes_tokens_and_both_pages(self):
         result, written = self.run_cli(TWO_MODES)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(written, ["components.html", "index.html"])
+        self.assertEqual(written, ["components.html", "index.html", "specimens", "tokens.css"])
+        self.assertIn("6 from specimens", result.stdout)
 
     def test_reports_written_paths_without_doubled_slashes(self):
         result, _ = self.run_cli(TWO_MODES, out_suffix="/")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("//", result.stdout)
 
+    def test_missing_specimens_fail_but_still_write(self):
+        result, written = self.run_cli(TWO_MODES, specimens="")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no specimen for: button-primary, button-primary-dark, input, card, divider, badge", result.stderr)
+        self.assertEqual(written, ["components.html", "index.html", "tokens.css"])
+
     def test_broken_component_reference_fails_but_still_writes(self):
         result, written = self.run_cli(TWO_MODES + "- Ghost → `@docs/design/components.html#ghost`\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("#ghost` names no component", result.stderr)
-        self.assertEqual(written, ["components.html", "index.html"])
+        self.assertIn("components.html", written)
 
     def test_parse_error_reports_file_and_line(self):
-        result, written = self.run_cli(TWO_MODES.replace("md: 16px", "md: [16px]"))
+        result, written = self.run_cli(TWO_MODES.replace("md: 16px", "md: [16px]"), specimens="")
         self.assertEqual(result.returncode, 1)
         self.assertRegex(result.stderr, r"DESIGN\.md:\d+: unsupported YAML value")
         self.assertEqual(written, [])
