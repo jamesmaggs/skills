@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Render a DESIGN.md into two visual reference pages.
+
+  index.html       the system at a glance: colours, type scale, spacing, radii
+  components.html  every component token rendered once, each wrapped in a
+                   `<!-- COMPONENT: name -->` marker with a matching id, so
+                   DESIGN.md can reference `@docs/design/components.html#name`
+
+The front matter is read with a deliberately small YAML subset: nested block
+mappings of plain or quoted scalars, the shape design_template.md writes. Any
+other YAML (flow collections, lists, block scalars, anchors, tabs) is rejected
+with its line number rather than guessed at.
+
+Usage:
+  python3 render_pages.py <DESIGN.md> <output-dir>
+
+Exit codes:
+  0 = pages written
+  1 = DESIGN.md could not be parsed, or a components.html reference in it
+      names a component that does not exist (pages are still written)
+  2 = usage error or unreadable file
+"""
+import html
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple, Union
+
+Tree = Dict[str, Union[str, "Tree"]]
+
+MODE_GROUPS = ("light", "dark")
+REFERENCE = re.compile(r"^\{([A-Za-z0-9_.-]+)\}$")
+FILE_REFERENCE = re.compile(r"`@([^`#\s]+)#([^`\s]+)`")
+COMPONENT_PROPERTIES = {
+    "backgroundColor": "background",
+    "textColor": "color",
+    "rounded": "border-radius",
+    "padding": "padding",
+    "height": "height",
+    "width": "width",
+}
+TYPOGRAPHY_PROPERTIES = {
+    "fontFamily": "font-family",
+    "fontSize": "font-size",
+    "fontWeight": "font-weight",
+    "lineHeight": "line-height",
+    "letterSpacing": "letter-spacing",
+    "fontFeature": "font-feature-settings",
+    "fontVariation": "font-variation-settings",
+}
+
+
+class DesignError(Exception):
+    """A DESIGN.md problem, reported as `DESIGN.md:<line>: <message>`."""
+
+    def __init__(self, message: str, line: Optional[int] = None):
+        super().__init__(message)
+        self.line = line
+
+
+# --- Parsing -----------------------------------------------------------------
+
+
+def split_front_matter(text: str) -> Tuple[List[str], int, str]:
+    """Return (front-matter lines, line number of the first one, markdown body)."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise DesignError("DESIGN.md must start with a `---` front-matter block", 1)
+    for end in range(1, len(lines)):
+        if lines[end].strip() == "---":
+            return lines[1:end], 2, "\n".join(lines[end + 1:])
+    raise DesignError("front matter has no closing `---`", 1)
+
+
+def parse_scalar(raw: str, line: int) -> str:
+    value = raw.strip()
+    if value.startswith('"'):
+        match = re.match(r'^"((?:[^"\\]|\\.)*)"\s*(#.*)?$', value)
+        if not match:
+            raise DesignError("unterminated double-quoted value", line)
+        return re.sub(r"\\(.)", r"\1", match.group(1))
+    if value.startswith("'"):
+        match = re.match(r"^'((?:[^']|'')*)'\s*(#.*)?$", value)
+        if not match:
+            raise DesignError("unterminated single-quoted value", line)
+        return match.group(1).replace("''", "'")
+    if value[:1] in "[{|>&*!":
+        raise DesignError(f"unsupported YAML value `{value}`: use a plain or quoted scalar", line)
+    return re.sub(r"\s+#.*$", "", value)
+
+
+def parse_key(raw: str, line: int) -> str:
+    key = raw.strip()
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in "\"'":
+        return key[1:-1]
+    if not re.match(r"^[A-Za-z0-9_.-]+$", key):
+        raise DesignError(f"unsupported key `{key}`", line)
+    return key
+
+
+def parse_yaml_subset(lines: List[str], first_line: int = 1) -> Tree:
+    """Parse nested block mappings of scalars; reject everything else."""
+    root: Tree = {}
+    stack: List[Tuple[int, Tree]] = [(0, root)]
+    pending: Optional[Tuple[str, Tree, int, int]] = None  # key, parent, indent, line
+    for offset, text in enumerate(lines):
+        line = first_line + offset
+        if "\t" in text[: len(text) - len(text.lstrip())]:
+            raise DesignError("tabs are not allowed in indentation", line)
+        stripped = text.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(text) - len(text.lstrip(" "))
+        if pending:
+            key, parent, parent_indent, _ = pending
+            if indent <= parent_indent:
+                raise DesignError(f"`{key}:` has no indented entries", pending[3])
+            child: Tree = {}
+            parent[key] = child
+            stack.append((indent, child))
+            pending = None
+        else:
+            while stack[-1][0] > indent:
+                stack.pop()
+            if stack[-1][0] != indent:
+                raise DesignError("indentation does not match any enclosing block", line)
+        container = stack[-1][1]
+        if stripped.startswith("- "):
+            raise DesignError("lists are not supported", line)
+        key_part, colon, value_part = stripped.partition(":")
+        if not colon:
+            raise DesignError(f"expected `key: value`, got `{stripped}`", line)
+        key = parse_key(key_part, line)
+        if key in container:
+            raise DesignError(f"duplicate key `{key}`", line)
+        value = value_part.strip()
+        if re.match(r"^#[0-9A-Fa-f]{3,8}\b", value):
+            raise DesignError(f"quote the colour value: `{key}: \"{value.split()[0]}\"`", line)
+        if not value or value.startswith("#"):
+            container[key] = {}
+            pending = (key, container, indent, line)
+        else:
+            container[key] = parse_scalar(value, line)
+    if pending:
+        raise DesignError(f"`{pending[0]}:` has no indented entries", pending[3])
+    return root
+
+
+# --- Model -------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Swatch:
+    token: str
+    value: str
+    mode: Optional[str]
+
+
+@dataclass(frozen=True)
+class Component:
+    name: str
+    properties: Dict[str, Union[str, Dict[str, str]]]
+    mode: Optional[str]
+
+    @property
+    def kind(self) -> str:
+        base = self.name
+        if self.mode and base.endswith("-" + self.mode):
+            base = base[: -len(self.mode) - 1]
+        if base.endswith(("divider", "outline")):
+            return "rule"
+        for kind in ("button", "input", "card"):
+            if base == kind or base.startswith(kind + "-"):
+                return kind
+        return "box"
+
+
+@dataclass(frozen=True)
+class DesignSystem:
+    name: str
+    description: str
+    default_mode: Optional[str]
+    alternate_mode: Optional[str]
+    swatches: List[Swatch]
+    typography: Dict[str, Dict[str, str]]
+    spacing: Dict[str, str]
+    rounded: Dict[str, str]
+    components: List[Component]
+    references: List[Tuple[str, str]] = field(default_factory=list)
+
+    def surface(self, mode: Optional[str]) -> Tuple[str, str]:
+        by_token = {(s.mode, s.token): s.value for s in self.swatches}
+        prefix = mode if mode == self.alternate_mode else None
+        return (by_token.get((prefix, "surface"), "#ffffff"),
+                by_token.get((prefix, "on-surface"), "#111111"))
+
+
+def lookup(tree: Tree, path: str):
+    node: Union[str, Tree] = tree
+    for part in path.split("."):
+        if not isinstance(node, dict) or part not in node:
+            raise DesignError(f"unknown token reference `{{{path}}}`")
+        node = node[part]
+    return node
+
+
+def resolve(tree: Tree, value: str):
+    match = REFERENCE.match(value)
+    return lookup(tree, match.group(1)) if match else value
+
+
+def flat(group: Union[str, Tree, None]) -> Dict[str, str]:
+    return {k: v for k, v in (group or {}).items() if isinstance(v, str)} if isinstance(group, dict) else {}
+
+
+def build(tree: Tree, body: str) -> DesignSystem:
+    colors = tree.get("colors", {})
+    groups = [k for k, v in colors.items() if isinstance(v, dict)] if isinstance(colors, dict) else []
+    alternate = next((g for g in groups if g in MODE_GROUPS), None)
+    default = None if alternate is None else ("light" if alternate == "dark" else "dark")
+    swatches = [Swatch(k, v, None) for k, v in flat(colors).items()]
+    for group in groups:
+        swatches += [Swatch(k, v, group) for k, v in flat(colors[group]).items()]
+
+    typography: Dict[str, Dict[str, str]] = {}
+    for token, spec in (tree.get("typography") or {}).items():
+        if isinstance(spec, dict):
+            typography[token] = flat(spec)
+
+    components = []
+    declared = tree.get("components") or {}
+    for name, props in declared.items():
+        if not isinstance(props, dict):
+            raise DesignError(f"component `{name}` must be a mapping of properties")
+        resolved = {}
+        for prop, value in props.items():
+            if not isinstance(value, str):
+                raise DesignError(f"component `{name}` property `{prop}` must be a value or reference")
+            target = resolve(tree, value)
+            resolved[prop] = flat(target) if isinstance(target, dict) else target
+        mode = alternate if alternate and name.endswith("-" + alternate) else default
+        components.append(Component(name, resolved, mode))
+    by_name = {c.name: c for c in components}
+    components = [Component(c.name, {**inherited(c.name, c.mode, by_name), **c.properties}, c.mode)
+                  for c in components]
+
+    return DesignSystem(
+        name=str(tree.get("name", "Design system")),
+        description=str(tree.get("description", "")),
+        default_mode=default,
+        alternate_mode=alternate,
+        swatches=swatches,
+        typography=typography,
+        spacing=flat(tree.get("spacing")),
+        rounded=flat(tree.get("rounded")),
+        components=components,
+        references=FILE_REFERENCE.findall(body),
+    )
+
+
+COLOUR_PROPERTIES = ("backgroundColor", "textColor")
+
+
+def inherited(name: str, mode: Optional[str],
+              by_name: Dict[str, Component]) -> Dict[str, Union[str, Dict[str, str]]]:
+    """Properties of the nearest base component: `button-primary` for `button-primary-hover`.
+    A base in another mode lends its shape but not its colours."""
+    parts = name.split("-")
+    for cut in range(len(parts) - 1, 0, -1):
+        base = "-".join(parts[:cut])
+        if base in by_name:
+            props = {**inherited(base, mode, by_name), **by_name[base].properties}
+            if by_name[base].mode != mode:
+                props = {k: v for k, v in props.items() if k not in COLOUR_PROPERTIES}
+            return props
+    return {}
+
+
+def label(component: Component) -> str:
+    """`button-primary-hover` -> `Primary hover`; a bare kind name stays as it is."""
+    words = component.name.split("-")
+    if component.kind in ("button", "input", "card") and len(words) > 1 and words[0] == component.kind:
+        words = words[1:]
+    text = " ".join(words)
+    return text[:1].upper() + text[1:]
+
+
+def parse_design(text: str) -> DesignSystem:
+    lines, first, body = split_front_matter(text)
+    return build(parse_yaml_subset(lines, first), body)
+
+
+def broken_references(system: DesignSystem, design_path: str, out_dir: str) -> List[str]:
+    target = os.path.normpath(os.path.join(out_dir, "components.html"))
+    names = {c.name for c in system.components}
+    base = os.path.dirname(os.path.abspath(design_path))
+    return [f"`@{path}#{fragment}` names no component"
+            for path, fragment in system.references
+            if os.path.normpath(os.path.join(base, path)) == os.path.abspath(target)
+            and fragment not in names]
+
+
+# --- Rendering ---------------------------------------------------------------
+
+e = html.escape
+
+PAGE_CSS = """
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; background: var(--page-bg); color: var(--page-fg); }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-bottom: 32px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 4px 0 0; opacity: .75; max-width: 70ch; }
+  nav a, header a { color: inherit; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin: 40px 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+  .swatch div { height: 64px; border-radius: 8px; border: 1px solid rgb(128 128 128 / .3); }
+  .swatch p, figcaption { margin: 6px 0 0; font: 12px/1.4 ui-monospace, monospace; opacity: .8; }
+  .type-row { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 16px 0; border-top: 1px solid rgb(128 128 128 / .25); }
+  .type-row code { font-size: 12px; opacity: .8; }
+  .scale p { margin: 6px 0 0; font: 12px/1.4 ui-monospace, monospace; opacity: .8; }
+  .bar { height: 12px; max-width: 100%; background: currentColor; opacity: .6; border-radius: 2px; }
+  .radius { width: 72px; height: 72px; border: 2px solid currentColor; opacity: .7; }
+  .component { margin: 0; padding: 16px; border: 1px dashed rgb(128 128 128 / .35); border-radius: 8px; min-width: 0; overflow: hidden; }
+  .component > .specimen { min-height: 40px; display: flex; align-items: center; }
+  .component button, .component input { border: 0; font: inherit; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .component label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; }
+  .component .rule { width: 100%; }
+  .unloaded::after { content: " (not loaded from Google Fonts)"; font: 11px ui-monospace, monospace; opacity: .7; }
+"""
+
+FONT_CHECK_JS = """
+  document.fonts.ready.then(() => {
+    const loaded = new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/["']/g, '')));
+    document.querySelectorAll('[data-font]').forEach(el => { if (!loaded.has(el.dataset.font)) el.classList.add('unloaded'); });
+  });
+"""
+
+TOGGLE_JS = """
+  const toggle = document.getElementById('mode-toggle');
+  toggle.addEventListener('click', () => {
+    const next = document.body.dataset.mode === '%(default)s' ? '%(alternate)s' : '%(default)s';
+    toggle.textContent = 'Switch to ' + document.body.dataset.mode;
+    document.body.dataset.mode = next;
+  });
+"""
+
+
+def font_links(system: DesignSystem) -> str:
+    weights: Dict[str, set] = {}
+    for spec in system.typography.values():
+        family = spec.get("fontFamily")
+        if family:
+            weights.setdefault(family, set()).add(spec.get("fontWeight", "400"))
+    links = []
+    for family, ws in sorted(weights.items()):
+        axis = ";".join(sorted(ws, key=lambda w: int(w) if w.isdigit() else 0))
+        query = family.replace(" ", "+") + (f":wght@{axis}" if all(w.isdigit() for w in ws) else "")
+        links.append(f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={e(query)}&amp;display=swap">')
+    return "\n".join(links)
+
+
+def typography_css(spec: Dict[str, str]) -> str:
+    parts = []
+    for prop, css in TYPOGRAPHY_PROPERTIES.items():
+        if prop in spec:
+            value = f'"{spec[prop]}", system-ui, sans-serif' if prop == "fontFamily" else spec[prop]
+            parts.append(f"{css}: {value}")
+    return "; ".join(parts)
+
+
+def component_css(component: Component) -> str:
+    parts = []
+    for prop, value in component.properties.items():
+        if prop == "typography" and isinstance(value, dict):
+            parts.append(typography_css(value))
+        elif prop == "size" and isinstance(value, str):
+            parts += [f"width: {value}", f"height: {value}"]
+        elif prop in COMPONENT_PROPERTIES and isinstance(value, str):
+            parts.append(f"{COMPONENT_PROPERTIES[prop]}: {value}")
+    return "; ".join(p for p in parts if p)
+
+
+def mode_attr(mode: Optional[str]) -> str:
+    return f' data-show="{e(mode)}"' if mode else ""
+
+
+def mode_css(system: DesignSystem) -> str:
+    rules = []
+    for mode in filter(None, (system.default_mode, system.alternate_mode)):
+        bg, fg = system.surface(mode)
+        rules.append(f'body[data-mode="{mode}"] {{ --page-bg: {bg}; --page-fg: {fg}; }}')
+        rules.append(f'body[data-mode="{mode}"] [data-show]:not([data-show="{mode}"]) {{ display: none; }}')
+    if not system.default_mode:
+        bg, fg = system.surface(None)
+        rules.append(f"body {{ --page-bg: {bg}; --page-fg: {fg}; }}")
+    return "\n  ".join(rules)
+
+
+def page(system: DesignSystem, title: str, nav: str, content: str) -> str:
+    toggle, script = "", FONT_CHECK_JS
+    if system.default_mode:
+        toggle = f'<button type="button" id="mode-toggle">Switch to {e(system.alternate_mode)}</button>'
+        script += TOGGLE_JS % {"default": system.default_mode, "alternate": system.alternate_mode}
+    body_mode = f' data-mode="{e(system.default_mode)}"' if system.default_mode else ""
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(system.name)} — {e(title)}</title>
+{font_links(system)}
+<style>{PAGE_CSS}
+  {mode_css(system)}
+</style>
+</head>
+<body{body_mode}>
+<header>
+  <div><h1>{e(system.name)} — {e(title)}</h1><p>{e(system.description)}</p></div>
+  <nav>{nav} {toggle}</nav>
+</header>
+{content}
+<p><small>Generated from DESIGN.md. Edit DESIGN.md, then regenerate; don't edit this page.</small></p>
+<script>{script}</script>
+</body>
+</html>
+"""
+
+
+def swatch_mode(system: DesignSystem, swatch: Swatch) -> Optional[str]:
+    if swatch.mode is None:
+        return system.default_mode
+    return swatch.mode if swatch.mode == system.alternate_mode else None
+
+
+def render_index(system: DesignSystem) -> str:
+    swatches = "".join(
+        f'<div class="swatch"{mode_attr(swatch_mode(system, s))}>'
+        f'<div style="background: {e(s.value)}"></div>'
+        f'<p>{e((s.mode + ".") if s.mode else "")}{e(s.token)}<br>{e(s.value)}</p></div>'
+        for s in system.swatches)
+    sample = system.description or system.name
+    type_rows = "".join(
+        f'<div class="type-row"><code>{e(token)}<br>{e(", ".join(f"{k} {v}" for k, v in spec.items()))}</code>'
+        f'<div style="{e(typography_css(spec))}" data-font="{e(spec.get("fontFamily", ""))}">{e(sample)}</div></div>'
+        for token, spec in system.typography.items())
+    spacing = "".join(
+        f'<div class="scale"><div class="bar" style="width: {e(v)}"></div><p>{e(k)} · {e(v)}</p></div>'
+        for k, v in system.spacing.items())
+    radii = "".join(
+        f'<div class="scale"><div class="radius" style="border-radius: {e(v)}"></div><p>{e(k)} · {e(v)}</p></div>'
+        for k, v in system.rounded.items())
+    content = (f"<h2>Colors</h2><div class=\"grid\">{swatches}</div>"
+               f"<h2>Typography</h2>{type_rows}"
+               f"<h2>Spacing</h2><div class=\"grid\">{spacing}</div>"
+               f"<h2>Shapes</h2><div class=\"grid\">{radii}</div>"
+               "<h2>Elevation, motion, and voice</h2><p>These are described in prose in "
+               "<code>DESIGN.md</code>.</p>")
+    return page(system, "Design system", '<a href="components.html">Components →</a>', content)
+
+
+def specimen(component: Component) -> str:
+    style = e(component_css(component))
+    name = e(label(component))
+    if component.kind == "button":
+        return f'<button type="button" style="{style}">{name}</button>'
+    if component.kind == "input":
+        return f'<label>{name}<input value="{name}" style="{style}"></label>'
+    if component.kind == "card":
+        return f'<div style="{style}"><strong>{name}</strong><p style="margin: 4px 0 0">Card content.</p></div>'
+    if component.kind == "rule":
+        return f'<div class="rule" style="min-height: 1px; {style}"></div>'
+    return f'<div style="{style}">{name}</div>'
+
+
+def render_components(system: DesignSystem) -> str:
+    figures = []
+    for c in system.components:
+        tokens = ", ".join(f"{k}: {v if isinstance(v, str) else 'composite'}" for k, v in c.properties.items())
+        figures.append(
+            f'<!-- COMPONENT: {e(c.name)} -->\n'
+            f'<figure class="component" id="{e(c.name)}"{mode_attr(c.mode)}>'
+            f'<div class="specimen">{specimen(c)}</div>'
+            f'<figcaption>{e(c.name)}<br>{e(tokens)}</figcaption></figure>')
+    content = f'<div class="grid">{"".join(figures)}</div>'
+    return page(system, "Components", '<a href="index.html">← Overview</a>', content)
+
+
+def write_pages(system: DesignSystem, out_dir: str) -> None:
+    os.makedirs(out_dir, exist_ok=True)
+    for name, text in (("index.html", render_index(system)), ("components.html", render_components(system))):
+        with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+def main(argv: List[str]) -> int:
+    if len(argv) != 3:
+        print("Usage: python3 render_pages.py <DESIGN.md> <output-dir>", file=sys.stderr)
+        return 2
+    design_path, out_dir = argv[1], argv[2]
+    try:
+        with open(design_path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as err:
+        print(f"Cannot read {design_path}: {err}", file=sys.stderr)
+        return 2
+    try:
+        system = parse_design(text)
+    except DesignError as err:
+        where = f":{err.line}" if err.line else ""
+        print(f"{design_path}{where}: {err}", file=sys.stderr)
+        return 1
+    write_pages(system, out_dir)
+    broken = broken_references(system, design_path, out_dir)
+    for problem in broken:
+        print(f"{design_path}: {problem}", file=sys.stderr)
+    print(f"Wrote {os.path.join(out_dir, 'index.html')} and {os.path.join(out_dir, 'components.html')} "
+          f"({len(system.components)} components)")
+    return 1 if broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

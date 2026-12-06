@@ -82,7 +82,7 @@ Tokens
 - Write colours as #RRGGBB.
 - Put the default mode's colours at the top level of `colors`. If the user chose both modes, put the second mode under a `dark:` group (or `light:` when dark is the default) with the same token names. With one mode, delete the group.
 - Reference every colour token, in every mode, from at least one component. Give the second mode its own component variants with a `-dark` (or `-light`) suffix.
-- Components have no border-colour property: reference `border` through the `divider` component and `border-strong` (input and control outlines) through `input-outline`, each as backgroundColor, and describe where borders appear in the Components prose.
+- Components have no border-colour property: reference `border` through the `divider` component and `border-strong` (input and control outlines) through `input-outline`, each as backgroundColor, and describe where borders appear in the Components prose. Give state outlines the same shape, e.g. `input-outline-error` with `{colors.error}`.
 - Give `border-strong` at least 3:1 contrast against every surface an input sits on.
 - Give components only these properties: backgroundColor, textColor, typography, rounded, padding, size, height, width. Reference tokens as "{group.token}". Padding takes one value or a quoted "vertical horizontal" pair.
 - Keep `mono-md` only when the product shows IDs, timestamps, figures, or code; reference it from the component that shows them.
@@ -138,7 +138,7 @@ Sections
 
 ## Components
 
-[One bullet per component: shape, colour tokens, typography, padding, and its states.]
+[One bullet per component: shape, colour tokens, typography, padding, and its states, ending with its rendered specimen, e.g. `@docs/design/components.html#button-primary`.]
 
 ## Do's and Don'ts
 

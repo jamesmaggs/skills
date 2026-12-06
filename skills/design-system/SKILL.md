@@ -1,17 +1,17 @@
 ---
 name: design-system
-description: Designs a new visual design system through an interview and a rendered three-candidate preview, producing a spec-valid DESIGN.md in the project root.
+description: Designs a new visual design system through an interview and a rendered three-candidate preview, producing a spec-valid DESIGN.md in the project root and HTML summary pages in docs/design. Also refreshes those pages from an existing DESIGN.md.
 disable-model-invocation: true
-compatibility: Requires Node.js with npx, for the @google/design.md linter, and a web browser to view the candidates page.
+compatibility: Requires Python 3.9+, Node.js with npx, for the @google/design.md linter, and a web browser to view the pages.
 ---
 
 # Design System
 
-Design a new visual system from scratch: interview, three rendered candidates, a pick, then a `DESIGN.md` that passes Google's linter. The template, the candidates page, and the linter are a contract — don't skip them.
+Design a new visual system from scratch: interview, three rendered candidates, a pick, then a `DESIGN.md` that passes Google's linter, with summary pages rendered from it. The template, the candidates page, the renderer, and the linter are a contract — don't skip them.
 
 ## Step 1: Check the project
 
-If `DESIGN.md` exists in the project root, ask whether to replace it with a fresh design system. Stop if the user declines.
+If `DESIGN.md` exists in the project root, ask whether to **replace** it with a fresh design system or **refresh** its summary pages. For refresh, go straight to Step 6. Stop if the user wants neither.
 
 Read `VOICE.md` from the project root if it exists.
 
@@ -38,7 +38,7 @@ The Voice & Content Strategy section covers six items: tone of voice, capitalisa
 
 ## Step 4: Candidates
 
-Copy `assets/candidates_template.html` to `docs/design/candidates.html`, creating any missing directories and noting which you created. Fill three candidates following the template's comments, spanning the range the interview allows:
+Copy `assets/candidates_template.html` to `docs/design/candidates.html`, creating any missing directories. Fill three candidates following the template's comments, spanning the range the interview allows:
 
 - Hold the hard constraints fixed in all three: required colours and fonts, modes, and the accessibility target. Treat everything else as preference: one candidate sits on the user's stated preferences, the other two move away from them in different directions.
 - Make every pair differ on at least three axes: typeface genre (grotesk, humanist, geometric, serif, mono), colour strategy (hue family, temperature, how much accent), surface (borders, tonal layers, shadows), shape (sharp to round), and density.
@@ -53,10 +53,15 @@ Open the page in the browser and ask which candidate is closest. Let the user pi
 
 Fill `assets/design_template.md` from the chosen candidate, following its inline rules for tokens and each section, and save it as `DESIGN.md` in the project root. Ground every value and guideline in the interview and the chosen candidate.
 
-## Step 6: Validate
+## Step 6: Render and validate
 
-Run `npx @google/design.md lint DESIGN.md`. Fix every error and warning and re-run until the summary shows 0 errors and 0 warnings; info findings may remain.
+1. Run `python3 scripts/render_pages.py DESIGN.md docs/design/` (the script path is relative to this skill). It writes `docs/design/index.html` and `docs/design/components.html` and reports any front-matter problem or `@docs/design/components.html#name` reference that names no component.
+2. Run `npx @google/design.md lint DESIGN.md`.
+
+After any fix to `DESIGN.md`, repeat both. **Stop when** the renderer exits 0 and the lint summary shows 0 errors and 0 warnings; info findings may remain.
+
+On refresh, fix renderer errors only. Show the user any lint errors and warnings and change `DESIGN.md` for them only with the user's agreement.
 
 ## Step 7: Tidy up
 
-Delete `docs/design/candidates.html`, then every directory you created that is now empty. Tell the user `DESIGN.md` is ready. If `VOICE.md` exists, name any answer from this session that contradicts it.
+Delete `docs/design/candidates.html` if it exists. Tell the user `DESIGN.md` is ready and point them to `docs/design/index.html`. If `VOICE.md` exists, name any answer from this session that contradicts it.
