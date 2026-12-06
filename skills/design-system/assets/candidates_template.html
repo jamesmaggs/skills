@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Product] — design candidates</title>
+<!--
+Fill this page, then delete every comment and [bracketed] instruction.
+- One Google Fonts <link> requesting every family the candidates use, with the weights they use.
+- One <style> rule per candidate (.c1, .c2, .c3) setting every variable. Use the character
+  variables (heading case and tracking, border width, button shape, card treatment) to make the
+  candidates differ in kind, not just in colour.
+- Modes: start <body> with data-mode set to the default mode. With two modes, write each .cN rule
+  in the default mode, add a `body[data-mode="<other>"] .cN` rule overriding the colour variables,
+  and label the toggle with the other mode. With one mode, delete the toggle and its script.
+- A required font that Google Fonts doesn't serve: load the closest Google Fonts stand-in and
+  write "[Real font] (shown as [stand-in])" in that candidate's spec line.
+- Keep the sample screen markup identical across the three candidates; vary only the variables
+  and the candidate header text.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=[Family+One:wght@400;600]&family=[Family+Two:wght@400;700]&display=swap">
+<style>
+  .c1 {
+    /* colour */
+    --primary: #RRGGBB; --on-primary: #RRGGBB;
+    --secondary: #RRGGBB; --on-secondary: #RRGGBB;
+    --surface: #RRGGBB; --surface-raised: #RRGGBB; --on-surface: #RRGGBB; --muted: #RRGGBB;
+    --border: #RRGGBB; --input-border: #RRGGBB; /* input outline: at least 3:1 against --surface */
+    --error: #RRGGBB;
+    /* type */
+    --font-headline: "[Family]", serif; --font-body: "[Family]", sans-serif; --font-mono: "[Family]", monospace;
+    --font-label: var(--font-body);     /* buttons and labels; often the headline or a sans */
+    --weight-headline: 600; --size-headline: 32px; --size-body: 16px; --size-label: 14px;
+    --headline-case: none;              /* none | uppercase */
+    --headline-tracking: 0em;           /* e.g. -0.02em tight, 0.08em with uppercase */
+    /* shape, surface, density */
+    --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px;
+    --button-radius: var(--radius-md);  /* 0 square, 9999px pill */
+    --border-width: 1px;                /* 0px tonal, 1px hairline, 2px bold; always give a unit */
+    --card-bg: var(--surface-raised);   /* or transparent, var(--surface) */
+    --shadow: none;                     /* e.g. 0 2px 8px rgb(0 0 0 / .12) for layered */
+    --space: 16px;                      /* base unit: tighter for dense, larger for spacious */
+  }
+  /* body[data-mode="dark"] .c1 { --primary: ...; } */
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f4f4f5; color: #18181b; }
+  body[data-mode="dark"] { background: #18181b; color: #f4f4f5; }
+  header.page { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; }
+  header.page h1 { font-size: 18px; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(320px, 1fr)); gap: 24px; padding: 0 24px 24px; }
+  .candidate { display: flex; flex-direction: column; gap: 12px; }
+  .candidate > h2 { font: 600 16px/1.3 system-ui, sans-serif; margin: 0; }
+  .candidate > .mood { margin: 0; font-size: 14px; opacity: .75; }
+  .swatches { display: flex; gap: 4px; }
+  .swatches span { flex: 1; height: 28px; border-radius: 4px; border: 1px solid rgb(0 0 0 / .1); }
+  .spec { font-size: 12px; opacity: .75; margin: 0; }
+
+  .screen { background: var(--surface); color: var(--on-surface); font-family: var(--font-body); font-size: var(--size-body);
+            border-radius: var(--radius-lg); padding: calc(var(--space) * 1.5); display: flex; flex-direction: column; gap: var(--space); }
+  .screen h3 { font-family: var(--font-headline); font-weight: var(--weight-headline); font-size: var(--size-headline);
+               text-transform: var(--headline-case); letter-spacing: var(--headline-tracking); line-height: 1.15; margin: 0; }
+  .screen p { margin: 0; }
+  .screen .muted { color: var(--muted); }
+  .card { background: var(--card-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-md);
+          box-shadow: var(--shadow); padding: var(--space); display: flex; flex-direction: column; gap: calc(var(--space) / 2); }
+  .card strong { font-family: var(--font-headline); text-transform: var(--headline-case); letter-spacing: var(--headline-tracking); }
+  .mono { font-family: var(--font-mono); font-size: var(--size-label); color: var(--muted); }
+  label { font-family: var(--font-label, var(--font-body)); font-size: var(--size-label); font-weight: 600; display: flex; flex-direction: column; gap: 4px; }
+  input { font: inherit; color: var(--on-surface); background: var(--surface); border: 1px solid var(--input-border);
+          border-radius: var(--radius-sm); padding: calc(var(--space) / 2) calc(var(--space) * .75); }
+  input.invalid { border-color: var(--error); }
+  .error { color: var(--error); font-size: var(--size-label); }
+  .actions { display: flex; gap: calc(var(--space) / 2); }
+  button { font: inherit; font-family: var(--font-label, var(--font-body)); font-size: var(--size-label); font-weight: 600; border: 0; cursor: pointer;
+           border-radius: var(--button-radius); padding: calc(var(--space) / 2) var(--space); }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-secondary { background: var(--secondary); color: var(--on-secondary); }
+</style>
+</head>
+<body data-mode="light">
+<header class="page">
+  <h1>[Product] — which direction is closest?</h1>
+  <button type="button" id="mode-toggle">Switch to dark</button>
+</header>
+
+<main class="grid">
+  <!-- Repeat this section for .c2 and .c3. -->
+  <section class="candidate c1">
+    <h2>A — [Label naming the idea]</h2>
+    <p class="mood">[One-line mood]</p>
+    <div class="swatches">
+      <span style="background: var(--primary)"></span><span style="background: var(--secondary)"></span>
+      <span style="background: var(--surface)"></span><span style="background: var(--on-surface)"></span>
+      <span style="background: var(--error)"></span>
+    </div>
+    <p class="spec">[Headline font] / [Body font] / [Mono font] · radius [n]px · [dense|balanced|spacious] · [flat|bordered|layered]</p>
+
+    <div class="screen">
+      <h3>[Headline in the product's voice]</h3>
+      <p class="muted">[One or two sentences of body copy in the agreed voice]</p>
+      <div class="card">
+        <strong>[Card title using the product's real terminology]</strong>
+        <p>[Card body]</p>
+        <span class="mono">[An ID, timestamp, or figure the product shows]</span>
+      </div>
+      <label>[Field label]
+        <input class="invalid" value="[Invalid value]">
+      </label>
+      <p class="error">[Error message in the agreed voice: what failed and what to do next]</p>
+      <div class="actions">
+        <button class="btn-primary">[Primary action label]</button>
+        <button class="btn-secondary">[Secondary action label]</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const toggle = document.getElementById('mode-toggle');
+  const modes = ['light', 'dark'];
+  toggle.addEventListener('click', () => {
+    const next = modes.find(m => m !== document.body.dataset.mode);
+    toggle.textContent = `Switch to ${document.body.dataset.mode}`;
+    document.body.dataset.mode = next;
+  });
+</script>
+</body>
+</html>

@@ -26,6 +26,11 @@
       "description": "Stage and commit changes using Conventional Commits."
     },
     {
+      "name": "design-system",
+      "source": "./skills/design-system",
+      "description": "Design a new visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md."
+    },
+    {
       "name": "premortem",
       "source": "./skills/premortem",
       "description": "Run a premortem on a task before starting: assume it failed, surface why, and fix the gaps first."
