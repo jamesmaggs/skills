@@ -1,0 +1,72 @@
+{
+  "skill_name": "design-system",
+  "evals": [
+    {
+      "id": 1,
+      "name": "lantern-voice-dark-only",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A DESIGN.md in the project root that lints with 0 errors and 0 warnings, has all ten sections in spec order, carries Lantern's VOICE.md tone into Voice & Content Strategy, and defines a dark-only palette.",
+      "setup": "In an empty temp directory, run evals/files/setup_lantern.sh (writes README.md and a finished VOICE.md). design-system is user-invoked and interactive: if running headless, answer every question from the persona and pick the candidate it describes. No browser is available; read the candidates page instead of opening it, and copy it to the outputs before the skill deletes it.",
+      "persona": "Lantern's founder. Desktop web app for on-call engineers, used at 3am mid-incident. Visual adjectives: composed (but not cold), precise (but not cramped), quiet (but not dull). Admires Linear (crisp monochrome UI, tight type) and Grafana's dense panels; avoid playful SaaS gradients and illustrations. No existing brand colours, but likes a warm amber accent, like a lantern. Free fonts only; WCAG AA. Dark mode only. Data-dense. Flat surfaces separated by borders; subtle motion only. On voice drafts: accept them, but correct dates to 24-hour UTC in ISO form, e.g. 2026-12-06 03:12 UTC. Picks the calmest dark candidate with the amber accent.",
+      "files": [
+        "evals/files/setup_lantern.sh",
+        "evals/files/lantern_VOICE.md"
+      ],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Motion & Micro-interaction, Voice & Content Strategy, Components, Do's and Don'ts.",
+        "The Voice & Content Strategy section's tone reflects VOICE.md's traits (composed, precise, quietly reassuring) and rules out exclamation marks or hype.",
+        "The Voice & Content Strategy section specifies dates as 24-hour UTC in ISO form, per the persona's correction.",
+        "The colour tokens define a single dark palette: no `light` group and a dark `surface` value.",
+        "docs/design/candidates.html no longer exists, and no docs/ directory remains (the fixture had none).",
+        "A copy of the candidates page shows three distinct candidates loading Google Fonts.",
+        "The three candidates differ in kind: every pair differs on at least three of typeface genre, colour strategy, surface treatment, shape, and density (judged from the rendered page)."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "plotline-no-voice-both-modes",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A DESIGN.md that lints clean, has all ten sections, a Voice & Content Strategy section built from the interview answers, and light and dark palettes with a dark group and -dark component variants.",
+      "setup": "In an empty temp directory, run evals/files/setup_plotline.sh (writes README.md only). Answer every question from the persona and pick the candidate it describes. No browser is available; read the candidates page instead of opening it, and copy it to the outputs before the skill deletes it.",
+      "persona": "Plotline's organiser. Mobile-first web app for allotment plot holders, used outdoors on phones in bright light. Visual adjectives: earthy (but not twee), friendly (but not childish), clear (but not clinical). Admires Monzo's clarity and the RHS website's plant-led warmth; avoid corporate-blue SaaS. Free fonts; WCAG AA with generous contrast for sunlight. Light and dark modes, light by default. Spacious with large touch targets. Gently layered surfaces with soft shadows; subtle motion. Voice: warm, plain, neighbourly; sentence case; say 'plot holder' never 'user', 'work party' never 'volunteer event'; buttons are verb plus noun ('Book water slot'); empty states invite the next step ('No bookings yet. Pick a slot to get started.'); errors say what happened and what to do; dates like 'Sat 14 June, 9am'; metric units. Picks the earthiest candidate.",
+      "files": [
+        "evals/files/setup_plotline.sh"
+      ],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order.",
+        "The colour tokens have a flat default (light) palette and a `dark` group with matching token names.",
+        "Components include variants that reference the dark colour tokens.",
+        "The Voice & Content Strategy section covers all six items and uses the persona's terminology ('plot holder', 'work party').",
+        "docs/design/candidates.html no longer exists, and no docs/ directory remains (the fixture had none).",
+        "A copy of the candidates page shows three distinct candidates with a working light/dark toggle.",
+        "The three candidates differ in kind: every pair differs on at least three of typeface genre, colour strategy, surface treatment, shape, and density (judged from the rendered page)."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "kiln-existing-design-licensed-font",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "The skill asks before replacing the existing DESIGN.md, then writes a fresh system. The licensed Söhne heading font is used in the tokens and labelled on the candidates page as not rendered.",
+      "setup": "In an empty temp directory, run evals/files/setup_existing.sh (writes README.md and a draft DESIGN.md). Answer every question from the persona; when asked whether to replace DESIGN.md, say yes. No browser is available; read the candidates page instead of opening it, and copy it to the outputs before the skill deletes it.",
+      "persona": "Kiln's studio manager. Booking and membership site for a Bristol pottery studio, used on desktop and phones. Visual adjectives: handmade (but not rustic cliché), warm (but not orange everything), calm (but not sleepy). Admires Aesop's website and Kinfolk magazine; avoid kraft-paper textures and stock 'craft' imagery. Söhne (licensed from Klim, not on Google Fonts) is required for headings; any free font for body. WCAG AA. Light mode only. Spacious. Flat surfaces; still or near-still motion. Voice: warm, unhurried, knowledgeable; sentence case; 'class', 'membership', 'studio time'; buttons like 'Book a class'; dates like '14 June, 6.30pm'. Picks the calmest candidate. Says yes to replacing the existing DESIGN.md.",
+      "files": [
+        "evals/files/setup_existing.sh"
+      ],
+      "expectations": [
+        "The transcript shows the skill asking whether to replace the existing DESIGN.md before writing it.",
+        "DESIGN.md has been replaced: it no longer contains 'Kiln Draft'.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order.",
+        "A headline typography token uses fontFamily Söhne.",
+        "A copy of the candidates page labels the heading stand-in with the real font, e.g. 'Söhne (shown as …)'.",
+        "The colour tokens define a single light palette with no dark group.",
+        "docs/design/candidates.html no longer exists, and no docs/ directory remains (the fixture had none).",
+        "The three candidates differ in kind: every pair differs on at least three of typeface genre, colour strategy, surface treatment, shape, and density (judged from the rendered page)."
+      ]
+    }
+  ]
+}
