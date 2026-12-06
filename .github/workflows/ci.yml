@@ -1,7 +1,8 @@
 name: ci
 
 # Backstop for the local pre-commit hook: lint every SKILL.md against the Agent
-# Skills spec on push to main. Deterministic and offline — no secrets.
+# Skills spec and run every skill's script tests on push to main. Deterministic
+# and offline — no secrets.
 on:
   push:
     branches: [main]
@@ -19,5 +20,14 @@ jobs:
           for skill_md in skills/*/SKILL.md; do
             [ -e "$skill_md" ] || continue
             python3 scripts/lint_skill.py "$skill_md" || status=1
+          done
+          exit "$status"
+
+      - name: Test skill scripts
+        run: |
+          status=0
+          for dir in skills/*/scripts; do
+            ls "$dir"/test_*.py >/dev/null 2>&1 || continue
+            python3 -m unittest discover -s "$dir" -p 'test_*.py' || status=1
           done
           exit "$status"
