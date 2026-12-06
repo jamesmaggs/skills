@@ -6,7 +6,7 @@ rely on, so the schema is guaranteed rather than merely promised by the prose
 instructions.
 
 Usage:
-  python3 lint_voice_guide.py path/to/brand-voice-guide.md
+  python3 lint_voice_guide.py path/to/VOICE.md
 
 Exit codes:
   0 = clean (warnings allowed)
@@ -38,7 +38,7 @@ def parse_row(line):
 
 def main():
     if len(sys.argv) != 2:
-        print("Usage: python3 lint_voice_guide.py path/to/brand-voice-guide.md")
+        print("Usage: python3 lint_voice_guide.py path/to/VOICE.md")
         sys.exit(2)
     path = sys.argv[1]
     try:
