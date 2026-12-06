@@ -1,13 +1,11 @@
 ---
 name: design-system
-description: Designs a new visual design system through an interview and a rendered three-candidate preview, producing a spec-valid DESIGN.md in the project root, with HTML summary pages and reference component specimens in docs/design. Also refreshes those pages, or adds a component, for an existing DESIGN.md.
+description: Designs a visual design system as a spec-valid DESIGN.md with summary pages and component specimens, or refreshes or extends an existing one.
 disable-model-invocation: true
 compatibility: Requires Python 3.9+, Node.js with npx, for the @google/design.md linter, and a web browser to view the pages.
 ---
 
 # Design System
-
-Design a new visual system from scratch: interview, three rendered candidates, a pick, then a `DESIGN.md` that passes Google's linter, with summary pages rendered from it. The template, the candidates page, the renderer, and the linter are a contract — don't skip them.
 
 ## Step 1: Check the project
 
@@ -17,7 +15,7 @@ Read `VOICE.md` from the project root if it exists.
 
 ## Step 2: Interview
 
-Talk conversationally — free text, not multiple-choice. Ask one question at a time and follow up; don't recite a checklist. Skip anything `VOICE.md` already answers. Cover, broad to specific:
+Ask one free-text question at a time and follow up on each answer. Skip anything `VOICE.md` already answers. Cover, broad to specific:
 
 - What the product does, for whom, on which devices, and in what situation (at a desk, on a phone in transit, under time pressure).
 - 3-5 visual adjectives — for each, the "but not" it must not tip into.
@@ -33,7 +31,7 @@ Talk conversationally — free text, not multiple-choice. Ask one question at a 
 
 The Voice & Content Strategy section covers six items: tone of voice, capitalisation, terminology, button and action labels, empty/loading/error states, and numbers/dates/units.
 
-- **With `VOICE.md`:** take tone from its voice label and Brand Voice Chart. Draft the other five from its chart, sample copy, and tone shifts, then show the drafts and ask the user to confirm or correct each.
+- **With `VOICE.md`:** take tone from its voice label and Brand Voice Chart. Draft the other five from its chart, sample copy, and tone shifts, then show the drafts one at a time and ask the user to confirm or correct each.
 - **Without `VOICE.md`:** ask about all six, one at a time.
 
 ## Step 4: Candidates
@@ -53,18 +51,16 @@ Open the page in the browser and ask which candidate is closest. Let the user pi
 
 Fill `assets/design_template.md` from the chosen candidate, following its inline rules for tokens and each section, and save it as `DESIGN.md` in the project root. Ground every value and guideline in the interview and the chosen candidate.
 
-Then write the specimens: for each component family (entries sharing a name's first word: `button-primary` and `button-secondary-hover` are family `button`) copy `assets/specimen_template.html` to `docs/design/specimens/<family>.html` and fill it from the chosen candidate, following its comments. Every component in the front matter needs a fragment.
+Then write the specimens: for each component family, copy `assets/specimen_template.html` to `docs/design/specimens/<family>.html` and fill it from the chosen candidate, following its comments. Every component in the front matter needs a fragment.
 
 ## Step 6: Render and validate
 
-1. Run `python3 scripts/render_pages.py DESIGN.md docs/design/` (the script path is relative to this skill). It writes `docs/design/tokens.css`, `index.html`, and `components.html`, and reports front-matter problems, `@docs/design/components.html#name` references that name no component, specimens that break the template's rules, and components without a specimen.
+1. Run `python3 scripts/render_pages.py DESIGN.md docs/design/` (the script path is relative to this skill). It writes `docs/design/tokens.css`, `index.html`, and `components.html`.
 2. Run `npx @google/design.md lint DESIGN.md`.
 
-After any fix to `DESIGN.md`, repeat both. **Stop when** the renderer exits 0 and the lint summary shows 0 errors and 0 warnings; info findings may remain.
+Fix what they report and repeat both after any change. On refresh, fix only renderer errors yourself; show the user any lint errors and warnings and change `DESIGN.md` for them only with their agreement. If components that existed before this session have no specimen, offer to write them from `DESIGN.md`'s tokens and Components prose.
 
-If components that existed before this session have no specimen, offer to write them from `DESIGN.md`'s tokens and Components prose; if the user declines, that `no specimen` finding may remain.
-
-On refresh, fix renderer errors only. Show the user any lint errors and warnings and change `DESIGN.md` for them only with the user's agreement; any the user declines may remain.
+**Stop when** the renderer exits 0 and the lint summary shows 0 errors and 0 warnings, apart from findings the user declined to fix; info findings may remain.
 
 ## Step 7: Tidy up
 

@@ -1,7 +1,5 @@
 # Add a component
 
-Add one component to an existing `DESIGN.md` without changing the rest of the system.
-
 ## 1. Read the system
 
 Run `python3 scripts/render_pages.py DESIGN.md docs/design/` and read `DESIGN.md`. If the renderer reports a parse error, show it and stop. Note any other findings, such as components without a specimen, and tell the user at the end; they don't block the new component.
@@ -27,7 +25,7 @@ Copy `assets/component_candidates_template.html` to `docs/design/component-candi
 - Propose a new token only when no existing one fits (e.g. a success colour the palette lacks). Flag it on the page with its value and its contrast ratio against the surface it sits on: 4.5:1 for text, 3:1 for outlines and non-text indicators. In a two-mode system, propose its counterpart for the other mode too.
 - Show every state and variant, in every mode, beside the existing reference component the template names.
 
-Open the page in the browser and ask which candidate is closest. Let the user pick, blend, or adjust; for a blend or adjustment, rewrite the page with three tighter variations and ask again. If the chosen candidate proposes new tokens, ask whether to add them; if the user declines, rework it from existing tokens. **Stop when** the user recognises one candidate as theirs.
+Let the user pick as in the last paragraph of Step 4 of `SKILL.md`. If the chosen candidate proposes new tokens, ask whether to add them; if the user declines, rework it from existing tokens.
 
 ## 4. Write it into DESIGN.md
 
@@ -36,7 +34,7 @@ Edit only what the component needs, following the rules in `assets/design_templa
 - Add the component as a base entry `<name>` plus one entry per variant and state, named `<name>-<variant>` and `<name>-<variant>-<state>` (e.g. `status-badge`, `status-badge-resolved`), so each inherits from the base. In a two-mode system, add a `-<mode>` entry for each. Put a part's colour (a dot, an icon) on the variant entry that owns it, and describe the part in the Components bullet.
 - Add agreed new tokens beside their peers, with their counterparts in the mode group. Describe each in the section that owns it (Colors, Typography, Layout, or Shapes).
 - Add one Components bullet ending with `@docs/design/components.html#<name>`.
-- Save the chosen candidate as `docs/design/specimens/<name>.html` from `assets/specimen_template.html`: one fragment per entry, its CSS unchanged apart from renaming proposed tokens to their final names.
+- Save the chosen candidate as `docs/design/specimens/<family>.html` from `assets/specimen_template.html`: one fragment per entry, its CSS unchanged apart from renaming proposed tokens to their final names.
 - Add a Do or Don't only if the user stated a rule for the component's use.
 
 Leave every other token, component, and line of prose as it was. If the component makes an existing line untrue (e.g. a colour "reserved for errors" now also marks a status), show the user a corrected line and change it only with their agreement.
