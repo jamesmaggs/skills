@@ -283,6 +283,75 @@ class SpecimensTest(unittest.TestCase):
         self.assertIn("specimens/b.html: `badge` already has a fragment in specimens/a.html", specimens.problems)
 
 
+TREATED = (TWO_MODES
+           .replace('  border: "#D1D5DB"\n', '  border: "#D1D5DB"\n  shadow: "#111827"\n')
+           .replace('    on-surface: "#E5E7EB"\n', '    on-surface: "#E5E7EB"\n    border: "#374151"\n    shadow: "#000000"\n')
+           .replace("  badge:\n",
+                    '  border-hairline:\n    backgroundColor: "{colors.border}"\n    height: 1px\n'
+                    '  border-hairline-dark:\n    backgroundColor: "{colors.dark.border}"\n    height: 1px\n'
+                    '  shadow-raised:\n    backgroundColor: "{colors.shadow}"\n'
+                    '  shadow-raised-dark:\n    backgroundColor: "{colors.dark.shadow}"\n'
+                    "  badge:\n")
+           + "\n## Elevation & Depth\n\n| Shadow | Geometry |\n|---|---|\n"
+             "| `shadow-raised` | `0 1px 2px 0 / 12%, inset 0 0 0 1px / 5%` |\n")
+
+
+class TreatmentsTest(unittest.TestCase):
+    def setUp(self):
+        self.system = rp.parse_design(TREATED)
+
+    def test_borders_and_shadows_become_mode_neutral_variables(self):
+        variables, alternate, problems = rp.treatments(self.system)
+        self.assertEqual(problems, [])
+        self.assertEqual(alternate, {})
+        self.assertEqual(variables, {
+            "--border-hairline": "1px solid var(--color-border)",
+            "--shadow-raised": "0 1px 2px 0 color-mix(in srgb, var(--color-shadow) 12%, transparent), "
+                               "inset 0 0 0 1px color-mix(in srgb, var(--color-shadow) 5%, transparent)",
+        })
+        self.assertIn("--shadow-raised:", rp.render_tokens(self.system))
+
+    def test_treatments_need_no_specimen_and_are_drawn_from_tokens(self):
+        system, specimens = specimens_for(TREATED, {"all.html": FULL_SPECIMENS})
+        self.assertEqual(rp.missing_specimens(system, specimens), [])
+        page = rp.render_components(system, specimens)
+        dark = page[page.index('id="border-hairline-dark"'):]
+        self.assertIn("border: var(--border-hairline)", dark[:dark.index("</figure>")])
+        index = rp.render_index(system)
+        self.assertIn("<h2>Borders</h2>", index)
+        self.assertIn("box-shadow: var(--shadow-raised)", index)
+
+    def test_a_second_mode_row_overrides_the_shadow_in_that_mode(self):
+        system = rp.parse_design(TREATED + "| `shadow-raised-dark` | `0 2px 6px 0 / 40%` |\n")
+        variables, alternate, problems = rp.treatments(system)
+        self.assertEqual(problems, [])
+        self.assertIn("--shadow-raised", variables)
+        self.assertEqual(alternate, {
+            "--shadow-raised": "0 2px 6px 0 color-mix(in srgb, var(--color-shadow) 40%, transparent)"})
+        dark_block = rp.render_tokens(system).split('[data-mode="dark"]')[1]
+        self.assertIn("--shadow-raised: 0 2px 6px 0", dark_block)
+
+    def test_specimens_may_use_treatment_variables(self):
+        _, specimens = specimens_for(TREATED, {"x.html": "<style>.x { border: var(--border-hairline); "
+                                                         "box-shadow: var(--shadow-raised); }</style>"})
+        self.assertEqual(specimens.problems, [])
+
+    def test_reports_incomplete_or_malformed_treatments(self):
+        cases = {
+            TREATED.replace("| `shadow-raised` |", "| `shadow-ghost` |"): ["`shadow-raised` has no row",
+                                                                         "row `shadow-ghost` names no shadow-* component"],
+            TREATED.replace("0 1px 2px 0 / 12%", "0 1px 2px rgba(0,0,0,.1)"): ["should read `x y blur [spread] / opacity%`"],
+            TREATED.replace("    height: 1px\n  border-hairline-dark", "  border-hairline-dark"): ["give the border width as height"],
+            TREATED.replace('backgroundColor: "{colors.border}"\n    height', 'backgroundColor: "#D1D5DB"\n    height'):
+                ["must reference a colour token"],
+        }
+        for text, messages in cases.items():
+            problems = rp.treatments(rp.parse_design(text))[2]
+            for message in messages:
+                with self.subTest(message=message):
+                    self.assertTrue(any(message in p for p in problems), problems)
+
+
 class CliTest(unittest.TestCase):
     def run_cli(self, text, out_suffix="", specimens=FULL_SPECIMENS):
         with tempfile.TemporaryDirectory() as tmp:
@@ -302,7 +371,7 @@ class CliTest(unittest.TestCase):
         result, written = self.run_cli(TWO_MODES)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(written, ["components.html", "index.html", "specimens", "tokens.css"])
-        self.assertIn("6 from specimens", result.stdout)
+        self.assertIn("6 from specimens, 0 treatments", result.stdout)
 
     def test_reports_written_paths_without_doubled_slashes(self):
         result, _ = self.run_cli(TWO_MODES, out_suffix="/")

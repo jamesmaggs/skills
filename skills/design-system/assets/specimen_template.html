@@ -9,7 +9,9 @@ Save as docs/design/specimens/[family].html, then delete this comment and every 
 - Style only with tokens.css variables: --color-*, --spacing-*, --rounded-*, and the typography set
   --font-<style>, --text-<style>, --text-<style>--line-height, --tracking-<style>, --font-weight-<style>.
   Use the mode-neutral colour names (--color-primary, never --color-dark-primary). No literal colours:
-  derive tints and shadows with color-mix() from --color-* variables.
+  derive tints with color-mix() from --color-* variables.
+- Draw every border, outline, and shadow with a treatment variable: `border: var(--border-hairline)`,
+  `outline: var(--border-focus)`, `box-shadow: var(--shadow-raised)`.
 - Prefix every class with the family name. Set the font on the component's root element.
 - Write each state twice, as the real pseudo-class and as a class, so the specimen shows it at rest:
   `.button:hover, .button.is-hover`. Mark up each state fragment with its class.
@@ -29,7 +31,7 @@ Save as docs/design/specimens/[family].html, then delete this comment and every 
     padding: var(--spacing-sm) var(--spacing-md);
   }
   .[family]:hover, .[family].is-hover { background: var(--color-primary-hover); }
-  .[family]:focus-visible, .[family].is-focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .[family]:focus-visible, .[family].is-focus { outline: var(--border-focus); outline-offset: 2px; }
 </style>
 
 <template data-component="[family]-[variant]">

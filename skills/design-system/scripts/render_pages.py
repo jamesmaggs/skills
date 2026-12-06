@@ -10,7 +10,12 @@
                    marker with a matching id, so DESIGN.md can reference
                    `@docs/design/components.html#name`
 
-Components are drawn from specimens: `<output-dir>/specimens/<family>.html`
+Border treatments (`border-<name>` components: colour as backgroundColor,
+width as height) and shadow types (`shadow-<name>` components carrying the
+shadow colour, with geometry in the Elevation & Depth table) become
+`--border-<name>` and `--shadow-<name>` in tokens.css and are drawn from it.
+
+Other components are drawn from specimens: `<output-dir>/specimens/<family>.html`
 files holding one `<template data-component="name">` fragment per component
 and `<style>` blocks that use only tokens.css variables. A component without a
 fragment is drawn from its tokens instead, and reported.
@@ -40,6 +45,10 @@ from typing import Dict, List, Optional, Tuple, Union
 Tree = Dict[str, Union[str, "Tree"]]
 
 MODE_GROUPS = ("light", "dark")
+TREATMENTS = ("border", "shadow")
+LENGTH = r"-?\d+(?:\.\d+)?(?:px|rem|em)?"
+SHADOW_LAYER = re.compile(rf"^(inset\s+)?({LENGTH})\s+({LENGTH})\s+({LENGTH})(?:\s+({LENGTH}))?\s*/\s*(\d+(?:\.\d+)?)%$")
+SHADOW_ROW = re.compile(r"^\|\s*`(shadow-[A-Za-z0-9_-]+)`\s*\|\s*`([^`]+)`\s*\|")
 REFERENCE = re.compile(r"^\{([A-Za-z0-9_.-]+)\}$")
 FILE_REFERENCE = re.compile(r"`@([^`#\s]+)#([^`\s]+)`")
 COMPONENT_PROPERTIES = {
@@ -172,12 +181,16 @@ class Component:
     name: str
     properties: Dict[str, Union[str, Dict[str, str]]]
     mode: Optional[str]
+    refs: Dict[str, str] = field(default_factory=dict)  # property -> value as written
 
     @property
     def kind(self) -> str:
         base = self.name
         if self.mode and base.endswith("-" + self.mode):
             base = base[: -len(self.mode) - 1]
+        for kind in TREATMENTS:
+            if base.startswith(kind + "-"):
+                return kind
         if base.endswith(("divider", "outline")):
             return "rule"
         for kind in ("button", "input", "card"):
@@ -198,6 +211,7 @@ class DesignSystem:
     rounded: Dict[str, str]
     components: List[Component]
     references: List[Tuple[str, str]] = field(default_factory=list)
+    shadow_geometry: Dict[str, str] = field(default_factory=dict)
 
     def surface(self, mode: Optional[str]) -> Tuple[str, str]:
         by_token = {(s.mode, s.token): s.value for s in self.swatches}
@@ -250,9 +264,9 @@ def build(tree: Tree, body: str) -> DesignSystem:
             target = resolve(tree, value)
             resolved[prop] = flat(target) if isinstance(target, dict) else target
         mode = alternate if alternate and name.endswith("-" + alternate) else default
-        components.append(Component(name, resolved, mode))
+        components.append(Component(name, resolved, mode, dict(props)))
     by_name = {c.name: c for c in components}
-    components = [Component(c.name, {**inherited(c.name, c.mode, by_name), **c.properties}, c.mode)
+    components = [Component(c.name, {**inherited(c.name, c.mode, by_name), **c.properties}, c.mode, c.refs)
                   for c in components]
 
     return DesignSystem(
@@ -266,7 +280,15 @@ def build(tree: Tree, body: str) -> DesignSystem:
         rounded=flat(tree.get("rounded")),
         components=components,
         references=FILE_REFERENCE.findall(body),
+        shadow_geometry=elevation_table(body),
     )
+
+
+def elevation_table(body: str) -> Dict[str, str]:
+    """Rows of the Elevation & Depth table: `shadow-<name>` -> geometry."""
+    section = re.search(r"(?ms)^## Elevation(?: & Depth)?[ \t]*$(.*?)(?=^## |\Z)", body)
+    rows = (SHADOW_ROW.match(line.strip()) for line in (section.group(1) if section else "").splitlines())
+    return {m.group(1): m.group(2).strip() for m in rows if m}
 
 
 COLOUR_PROPERTIES = ("backgroundColor", "textColor")
@@ -335,7 +357,61 @@ def token_variables(system: DesignSystem) -> Dict[str, str]:
             if prop in spec:
                 var = f"--{name.format(token)}" if "{}" in name else f"--{name}-{token}"
                 out[var] = f'"{spec[prop]}"' if prop == "fontFamily" else spec[prop]
+    out.update(treatments(system)[0])
     return out
+
+
+def colour_token(component: Component) -> Optional[str]:
+    """The mode-neutral colour token a component's backgroundColor references."""
+    match = REFERENCE.match(component.refs.get("backgroundColor", ""))
+    if not match or not match.group(1).startswith("colors."):
+        return None
+    return match.group(1).split(".")[-1]
+
+
+def treatments(system: DesignSystem) -> Tuple[Dict[str, str], Dict[str, str], List[str]]:
+    """(default-mode `--border-*`/`--shadow-*` variables, second-mode shadow overrides, problems).
+    A second-mode shadow gets its own variable only when the Elevation & Depth table has a row for it."""
+    out: Dict[str, str] = {}
+    alternate: Dict[str, str] = {}
+    problems: List[str] = []
+    for c in system.components:
+        if c.kind not in TREATMENTS:
+            continue
+        second_mode = bool(system.alternate_mode) and c.mode == system.alternate_mode
+        if second_mode and not (c.kind == "shadow" and c.name in system.shadow_geometry):
+            continue
+        token = colour_token(c)
+        if not token:
+            problems.append(f"`{c.name}`: backgroundColor must reference a colour token")
+            continue
+        colour = f"var(--color-{token})"
+        if c.kind == "border":
+            width = c.properties.get("height")
+            if isinstance(width, str):
+                out[f"--{c.name}"] = f"{width} solid {colour}"
+            else:
+                problems.append(f"`{c.name}`: give the border width as height")
+            continue
+        geometry = system.shadow_geometry.get(c.name)
+        if geometry is None:
+            problems.append(f"`{c.name}` has no row in the Elevation & Depth table")
+            continue
+        layers = [SHADOW_LAYER.match(layer.strip()) for layer in geometry.split(",")]
+        if not all(layers):
+            problems.append(f"`{c.name}`: geometry `{geometry}` should read `x y blur [spread] / opacity%`")
+            continue
+        value = ", ".join(
+            f"{'inset ' if m.group(1) else ''}{' '.join(p for p in m.group(2, 3, 4, 5) if p)} "
+            f"color-mix(in srgb, {colour} {m.group(6)}%, transparent)" for m in layers)
+        if second_mode:
+            alternate[treatment_variable(c, system)] = value
+        else:
+            out[f"--{c.name}"] = value
+    shadows = {c.name for c in system.components if c.kind == "shadow"}
+    problems += [f"Elevation & Depth table row `{n}` names no shadow-* component"
+                 for n in system.shadow_geometry if n not in shadows]
+    return out, alternate, problems
 
 
 def render_tokens(system: DesignSystem) -> str:
@@ -344,6 +420,7 @@ def render_tokens(system: DesignSystem) -> str:
     alt = system.alternate_mode
     if alt:
         switch = [f"  --color-{s.token}: var(--color-{alt}-{s.token});" for s in system.swatches if s.mode == alt]
+        switch += [f"  {k}: {v};" for k, v in treatments(system)[1].items()]
         css += f'[data-mode="{alt}"] {{\n' + "\n".join(switch) + "\n}\n"
     return css
 
@@ -401,7 +478,16 @@ def fragment_for(component: Component, specimens: Specimens, system: DesignSyste
 
 
 def missing_specimens(system: DesignSystem, specimens: Specimens) -> List[str]:
-    return [c.name for c in system.components if not fragment_for(c, specimens, system)]
+    return [c.name for c in system.components
+            if c.kind not in TREATMENTS and not fragment_for(c, specimens, system)]
+
+
+def treatment_variable(component: Component, system: DesignSystem) -> str:
+    suffix = f"-{system.alternate_mode}"
+    name = component.name
+    if system.alternate_mode and name.endswith(suffix):
+        name = name[: -len(suffix)]
+    return f"--{name}"
 
 
 # --- Rendering ---------------------------------------------------------------
@@ -431,6 +517,7 @@ PAGE_CSS = """
   .fallback label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px; }
   .fallback .rule { width: 100%; }
   .component .source { opacity: .6; }
+  .treatment { width: 100%; padding: 16px; border-radius: 8px; background: var(--page-bg); font-size: 13px; }
   .unloaded::after { content: " (not loaded from Google Fonts)"; font: 11px ui-monospace, monospace; opacity: .7; }
 """
 
@@ -559,9 +646,20 @@ def render_index(system: DesignSystem) -> str:
                f"<h2>Typography</h2>{type_rows}"
                f"<h2>Spacing</h2><div class=\"grid\">{spacing}</div>"
                f"<h2>Shapes</h2><div class=\"grid\">{radii}</div>"
+               f"{treatment_section(system, 'border', 'Borders')}{treatment_section(system, 'shadow', 'Shadows')}"
                "<h2>Elevation, motion, and voice</h2><p>These are described in prose in "
                "<code>DESIGN.md</code>.</p>")
-    return page(system, "Design system", '<a href="components.html">Components →</a>', content)
+    return page(system, "Design system", '<a href="components.html">Components →</a>', content,
+                '\n<link rel="stylesheet" href="tokens.css">')
+
+
+def treatment_section(system: DesignSystem, kind: str, title: str) -> str:
+    variables = treatments(system)[0]
+    css = "border" if kind == "border" else "box-shadow"
+    cells = "".join(
+        f'<div class="scale"><div class="treatment" style="{css}: var({e(var)})"></div><p>{e(var)}<br>{e(value)}</p></div>'
+        for var, value in variables.items() if var.startswith(f"--{kind}-"))
+    return f'<h2>{title}</h2><div class="grid">{cells}</div>' if cells else ""
 
 
 def specimen(component: Component) -> str:
@@ -584,7 +682,12 @@ def render_components(system: DesignSystem, specimens: Optional[Specimens] = Non
     for c in system.components:
         tokens = ", ".join(f"{k}: {v if isinstance(v, str) else 'composite'}" for k, v in c.properties.items())
         found = fragment_for(c, specimens, system)
-        if found:
+        if c.kind in TREATMENTS:
+            css = "border" if c.kind == "border" else "box-shadow"
+            var = treatment_variable(c, system)
+            drawing = f'<div class="specimen"><div class="treatment" style="{css}: var({e(var)})">{e(var)}</div></div>'
+            source = '<br><span class="source">treatment: drawn from tokens.css</span>'
+        elif found:
             drawing = f'<div class="specimen">{found[1]}</div>'
             source = f'<br><span class="source">{e(found[0])}</span>'
         else:
@@ -631,14 +734,16 @@ def main(argv: List[str]) -> int:
     specimens = write_pages(system, out_dir)
     problems = [f"{design_path}: {p}" for p in broken_references(system, design_path, out_dir)]
     problems += [os.path.join(out_dir, p) for p in specimens.problems]
+    problems += [f"{design_path}: {p}" for p in treatments(system)[2]]
     missing = missing_specimens(system, specimens)
     if missing:
         problems.append(f"no specimen for: {', '.join(missing)}")
     for problem in problems:
         print(problem, file=sys.stderr)
     written = ", ".join(os.path.join(out_dir, n) for n in ("tokens.css", "index.html", "components.html"))
-    print(f"Wrote {written} ({len(system.components)} components, "
-          f"{len(system.components) - len(missing)} from specimens)")
+    treated = sum(1 for c in system.components if c.kind in TREATMENTS)
+    print(f"Wrote {written} ({len(system.components)} components: "
+          f"{len(system.components) - treated - len(missing)} from specimens, {treated} treatments)")
     return 1 if problems else 0
 
 

@@ -22,7 +22,7 @@ Take labels and sample copy from the Voice & Content Strategy section. **Stop wh
 Copy `assets/component_candidates_template.html` to `docs/design/component-candidates.html` and fill three candidates following its comments and the styling rules in `assets/specimen_template.html`:
 
 - Build from existing tokens. Vary treatment, not the system: filled, outlined, or tonal; emphasis; shape within the existing `rounded` scale; density within the existing `spacing` scale. Every pair differs on at least two of these.
-- Propose a new token only when no existing one fits (e.g. a success colour the palette lacks). Flag it on the page with its value and its contrast ratio against the surface it sits on: 4.5:1 for text, 3:1 for outlines and non-text indicators. In a two-mode system, propose its counterpart for the other mode too.
+- Propose a new token or border treatment only when no existing one fits (e.g. a success colour the palette lacks). Flag it on the page with its value and its contrast ratio against the surface it sits on: 4.5:1 for text, 3:1 for outlines and non-text indicators. In a two-mode system, propose its counterpart for the other mode too.
 - Show every state and variant, in every mode, beside the existing reference component the template names.
 
 Let the user pick as in the last paragraph of Step 4 of `SKILL.md`. If the chosen candidate proposes new tokens, ask whether to add them; if the user declines, rework it from existing tokens.

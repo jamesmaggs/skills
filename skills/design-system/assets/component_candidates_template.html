@@ -48,7 +48,7 @@ Fill this page, then delete every comment and [bracketed] instruction.
 
   .c1 .thing { /* [candidate A: base style] */ }
   .c1 .thing.is-hover { }
-  .c1 .thing.is-focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .c1 .thing.is-focus { outline: var(--border-focus, 2px solid var(--color-primary)); outline-offset: 2px; }
   .c1 .thing.is-disabled { }
 </style>
 </head>

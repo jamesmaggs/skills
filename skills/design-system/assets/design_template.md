@@ -14,6 +14,7 @@ colors:
   border: "#RRGGBB"
   border-strong: "#RRGGBB"
   error: "#RRGGBB"
+  shadow: "#RRGGBB"
   dark:
     primary: "#RRGGBB"
     # ...the same token names as the flat set
@@ -62,12 +63,20 @@ components:
     typography: "{typography.label-md}"
     rounded: "{rounded.md}"
     padding: "[v]px [h]px"
-  divider:
+  border-hairline:
     backgroundColor: "{colors.border}"
     height: 1px
-  input-outline:
+  border-strong:
     backgroundColor: "{colors.border-strong}"
     height: 1px
+  border-focus:
+    backgroundColor: "{colors.primary}"
+    height: 2px
+  border-error:
+    backgroundColor: "{colors.error}"
+    height: 1px
+  shadow-raised:
+    backgroundColor: "{colors.shadow}"
   page-dark:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.on-surface}"
@@ -82,12 +91,13 @@ Tokens
 - Write colours as #RRGGBB.
 - Put the default mode's colours at the top level of `colors`. If the user chose both modes, put the second mode under a `dark:` group (or `light:` when dark is the default) with the same token names. With one mode, delete the group.
 - Reference every colour token, in every mode, from at least one component. Give the second mode its own component variants with a `-dark` (or `-light`) suffix.
-- Components have no border-colour property: reference `border` through the `divider` component and `border-strong` (input and control outlines) through `input-outline`, each as backgroundColor, and describe where borders appear in the Components prose. Give state outlines the same shape, e.g. `input-outline-error` with `{colors.error}`.
+- Define border treatments as components named `border-<name>`: the colour as backgroundColor, referencing a colour token, and the width as height. Include at least `border-hairline` (dividers, card edges), `border-strong` (input and control outlines), `border-focus` (the keyboard focus ring), and `border-error` (invalid fields); add more where the system needs them.
+- In a layered system, define shadow types as components named `shadow-<name>` whose backgroundColor references the `shadow` colour token, and give each a row in the Elevation & Depth table. In a flat system, delete `shadow` and every `shadow-*` component.
 - Give `border-strong` at least 3:1 contrast against every surface an input sits on.
 - Give components only these properties: backgroundColor, textColor, typography, rounded, padding, size, height, width. Reference tokens as "{group.token}". Padding takes one value or a quoted "vertical horizontal" pair.
 - Keep `mono-md` only when the product shows IDs, timestamps, figures, or code; reference it from the component that shows them.
 - Give every component's backgroundColor/textColor pair a contrast ratio of at least 4.5:1, or the user's stricter target, disabled states included: the linter checks every pair.
-- Cover at least: page, button-primary, button-secondary, input, input-error, card, and an error message, plus hover and disabled states where they differ.
+- Cover at least: page, button-primary, button-secondary, input, input-error, card, and an error message, plus hover and disabled states where they differ, and the border treatments above.
 - Describe motion in the Motion section's prose only; add no `motion` token map.
 - Use the token names above where they fit; add more where the system needs them. Delete any you don't use.
 
@@ -117,7 +127,11 @@ Sections
 
 ## Elevation & Depth
 
-[Flat or layered. How surfaces separate — borders, tonal shifts, or shadows — with exact shadow values if any.]
+[Flat or layered, and how surfaces separate: borders, tonal shifts, or shadows. One bullet per border treatment: its width, colour, and where it is used. In a layered system, this table with one row per shadow type; geometry is `x y blur spread / opacity%`, layers comma-separated, `inset` allowed. With two modes, add a `shadow-<name>-<mode>` row wherever the second mode needs stronger geometry or opacity to stay visible:]
+
+| Shadow | Geometry |
+|---|---|
+| `shadow-raised` | `0 1px 2px 0 / 12%` |
 
 ## Shapes
 
