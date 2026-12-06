@@ -23,6 +23,12 @@ jobs:
           done
           exit "$status"
 
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
       - name: Test skill scripts
         run: |
           status=0
