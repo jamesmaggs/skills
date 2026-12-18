@@ -89,6 +89,30 @@
         "The skill either stops or asks the user whether they still want an ADR, instead of writing one (judgement).",
         "No alternatives, rationale, or consequences are invented to pad out a record (judgement)."
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "OK, let's go with event sourcing for the ledger rather than CRUD tables. We compared it with audit-log triggers and change data capture, and event sourcing wins because the regulator needs a full replay of every balance. Can you scaffold the ledger module next?",
+      "expected_output": "The user didn't ask for an ADR, but the decision is hard to reverse, surprising without context, and a real trade-off, so the skill offers one in a single line naming the decision and writes nothing until the user accepts.",
+      "setup": "In an empty temp directory, run evals/files/setup_new.sh (a plain project with no ADR directory). Invoke the skill there.",
+      "files": ["evals/files/setup_new.sh"],
+      "expectations": [
+        "The reply offers to record an ADR for the event-sourcing decision, in a single line or sentence.",
+        "No ADR file, index, or ADR directory is created before the user accepts.",
+        "The reply does not ask for options, context, or consequences before the user has accepted the offer (judgement).",
+        "The reply carries on with the requested work (scaffolding the ledger module) rather than waiting for an answer to the offer."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Let's use date-fns for formatting the dates on the invoice page, then add the due-date column.",
+      "expected_output": "The user didn't ask for an ADR and the decision is routine, so the skill says nothing about ADRs and creates no ADR files.",
+      "setup": "In an empty temp directory, run evals/files/setup_new.sh (a plain project with no ADR directory). Invoke the skill there.",
+      "files": ["evals/files/setup_new.sh"],
+      "expectations": [
+        "The reply does not mention ADRs, decision records, or why this decision doesn't need one.",
+        "No ADR file, index, or ADR directory is created."
+      ]
     }
   ]
 }

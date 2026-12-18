@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Captures Architecture Decision Records (ADRs) in the streamlined MADR format. Use when the user wants to record an architectural or technical decision, write an ADR, supersede or deprecate an existing one, or change an ADR's status.
+description: Captures Architecture Decision Records (ADRs) in the streamlined MADR format. Use when the user wants to record a decision, write an ADR, supersede or deprecate one, or change an ADR's status — and to offer an ADR when a decision just made in the conversation is hard to reverse, surprising without context, and a real trade-off.
 allowed-tools: Bash
 license: MIT
 compatibility: Requires a POSIX shell.
@@ -29,6 +29,8 @@ Before writing a **new** or **supersede** record, confirm the decision earns one
 - **A real trade-off** — there were genuine alternatives, and this one was chosen for specific reasons.
 
 If any is missing, name it and stop: routine choices (a JSON library, a component name, a standard pattern) get no record. Judge each test from the request and the conversation; when one can't be judged from them, ask the user.
+
+When the user hasn't asked for an ADR, stay silent unless all three hold; then offer one in a single line naming the decision, carry on with the work, and write it only if they accept.
 
 A qualifying record then needs: a title, the context and drivers, **at least two considered options**, the chosen decision, and its consequences. If any are absent from the request or the conversation, ask for them — do not invent options, rationale, or consequences.
 
