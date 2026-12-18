@@ -13,6 +13,7 @@ A personal collection of skills for [Claude Code](https://claude.com/claude-code
 | [design-system](./skills/design-system/SKILL.md) | Design a new visual design system through an interview and rendered candidates, output as a spec-valid [DESIGN.md](https://stitch.google.com/docs/design-md/overview/) with HTML summary pages and reference component specimens in `docs/design/`, or add a component to an existing one |
 | [premortem](./skills/premortem/SKILL.md) | Run a premortem before starting a task — assume it failed, surface why, and fix the gaps first |
 | [six-thinking-hats](./skills/six-thinking-hats/SKILL.md) | Review or stress-test an idea from six parallel perspectives (de Bono's Six Thinking Hats) |
+| [ubiquitous-language](./skills/ubiquitous-language/SKILL.md) | Build and maintain a project's [ubiquitous language](https://martinfowler.com/bliki/UbiquitousLanguage.html) (DDD) as a glossary in `docs/domain.md`, challenging and sharpening terms as you work |
 
 ## Install
 

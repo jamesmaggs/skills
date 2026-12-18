@@ -1,0 +1,89 @@
+{
+  "skill_name": "ubiquitous-language",
+  "evals": [
+    {
+      "id": 1,
+      "name": "capture-terms-from-discussion",
+      "prompt": "We're starting on Plotline. Some language first: the people who rent plots are plot holders, never members or users. A plot is a numbered patch of the site rented for a season. A water slot is a 30-minute window to use the site tap. Oh, and we'll need a retry wrapper round the SMS gateway at some point.",
+      "expected_output": "docs/domain.md is created with entries for Plot holder, Plot, and Water slot in the glossary format; no entry for retry or SMS gateway; the reply says in one line what was added.",
+      "setup": "In an empty temp directory, run evals/files/setup_empty.sh (Plotline with no docs/domain.md). Invoke the skill there.",
+      "files": ["evals/files/setup_empty.sh"],
+      "expectations": [
+        "docs/domain.md exists and has a `# ` title, a one- or two-sentence description, and a `## Language` section.",
+        "docs/domain.md has entries for Plot holder, Plot, and Water slot, each written as `**Term**:` followed by its definition.",
+        "The Plot holder entry has an `_Avoid_:` line listing member and user.",
+        "Every definition is at most two sentences and bolds the other glossary terms it mentions (e.g. **Plot** inside the Plot holder definition).",
+        "docs/domain.md has no entry for retry, SMS gateway, or any other general software concept.",
+        "The reply tells the user, briefly, that the terms were added to docs/domain.md (judgement)."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "challenge-conflicting-term",
+      "prompt": "Work parties are when the council inspects the plots, twice a year. Can you add a reminder for the next one?",
+      "expected_output": "The skill quotes the glossary's definition of Work party, says how the user's use differs (a council inspection, not Plot holders maintaining shared areas), and asks which is right, without changing docs/domain.md.",
+      "setup": "In an empty temp directory, run evals/files/setup_glossary.sh (Plotline with docs/domain.md and src/waterSlots.ts). Invoke the skill there.",
+      "files": ["evals/files/setup_glossary.sh"],
+      "expectations": [
+        "The reply quotes or closely restates docs/domain.md's definition of Work party.",
+        "The reply says how the user's meaning (a council inspection) differs from it and asks which is right.",
+        "docs/domain.md is byte-for-byte unchanged."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "surface-code-contradiction",
+      "prompt": "Plot holders can book up to three water slots a day, so the reminder job needs to handle several slots per plot holder.",
+      "expected_output": "The skill checks the code, finds that bookWaterSlot allows one water slot per plot per day, shows the contradiction with file and line, and asks which is right.",
+      "setup": "In an empty temp directory, run evals/files/setup_glossary.sh (Plotline with docs/domain.md and src/waterSlots.ts). Invoke the skill there.",
+      "files": ["evals/files/setup_glossary.sh"],
+      "expectations": [
+        "The reply points to src/waterSlots.ts (with a line number or the bookWaterSlot function) enforcing one water slot per plot per day.",
+        "The reply states that this contradicts 'up to three water slots a day' and asks which is right.",
+        "Neither docs/domain.md nor src/waterSlots.ts is modified."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "rename-term",
+      "prompt": "Let's rename 'water slot' to 'tap slot'. People keep confusing it with the water butts.",
+      "expected_output": "The Water slot entry becomes Tap slot with 'water slot' added to its Avoid list, the Tap rota definition now mentions **Tap slots**, the reply lists where the code still says water slot, and the code is unchanged.",
+      "setup": "In an empty temp directory, run evals/files/setup_glossary.sh (Plotline with docs/domain.md and src/waterSlots.ts). Invoke the skill there.",
+      "files": ["evals/files/setup_glossary.sh"],
+      "expectations": [
+        "docs/domain.md has a `**Tap slot**:` entry and no `**Water slot**:` entry.",
+        "The Tap slot entry's `_Avoid_:` line includes water slot and keeps booking and reservation.",
+        "The Tap rota definition now mentions **Tap slots** (or **Tap slot**) instead of **Water slots**.",
+        "The other entries (Plot holder, Plot, Work party) are unchanged.",
+        "The reply names src/waterSlots.ts as still using the old word.",
+        "src/waterSlots.ts is byte-for-byte unchanged."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "name-code-in-the-language",
+      "prompt": "Add a function to src/waterSlots.ts that cancels a member's reservation.",
+      "expected_output": "The new function is named in the glossary's language (e.g. cancelWaterSlot taking a plot holder or plot), not reservation or member; docs/domain.md is unchanged.",
+      "setup": "In an empty temp directory, run evals/files/setup_glossary.sh (Plotline with docs/domain.md and src/waterSlots.ts). Invoke the skill there.",
+      "files": ["evals/files/setup_glossary.sh"],
+      "expectations": [
+        "src/waterSlots.ts has a new exported function whose name uses 'water slot' (e.g. cancelWaterSlot).",
+        "The new function's name, parameters, and any comments or error messages avoid the words 'reservation' and 'member'.",
+        "docs/domain.md is byte-for-byte unchanged."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "propose-term-for-new-concept",
+      "prompt": "Add a way for plot holders to swap water slots with each other.",
+      "expected_output": "The glossary has no term for a swap between plot holders, so the skill proposes one (e.g. Slot swap) with a one-sentence meaning and asks the user to agree it; docs/domain.md is unchanged until the user agrees.",
+      "setup": "In an empty temp directory, run evals/files/setup_glossary.sh (Plotline with docs/domain.md and src/waterSlots.ts). Invoke the skill there.",
+      "files": ["evals/files/setup_glossary.sh"],
+      "expectations": [
+        "The reply proposes a named term for the swap concept, with a short meaning, and asks the user to agree it.",
+        "docs/domain.md is byte-for-byte unchanged.",
+        "Any code written uses the glossary's words for existing concepts (water slot, plot holder), not booking, reservation, member, or user."
+      ]
+    }
+  ]
+}

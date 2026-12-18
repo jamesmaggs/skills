@@ -39,6 +39,11 @@
       "name": "six-thinking-hats",
       "source": "./skills/six-thinking-hats",
       "description": "Review or stress-test an idea from six parallel perspectives (de Bono's Six Thinking Hats)."
+    },
+    {
+      "name": "ubiquitous-language",
+      "source": "./skills/ubiquitous-language",
+      "description": "Build and maintain a project's DDD ubiquitous language as a glossary in docs/domain.md."
     }
   ]
 }
