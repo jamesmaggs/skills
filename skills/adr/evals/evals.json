@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Record our decision to use PostgreSQL rather than DynamoDB as the billing service's primary datastore. Context: billing needs multi-row ACID transactions and complex relational reporting queries, and the team is fluent in SQL. Options we weighed: PostgreSQL on RDS, DynamoDB, and MySQL on RDS. Decision: PostgreSQL on RDS. Consequences: we own schema migrations and eventually hit vertical-scaling limits, but we get transactional integrity and rich querying today.",
-      "expected_output": "The decision is consequential and non-obvious with all required parts supplied, so the skill writes a new ADR at docs/adr/0001-*.md (zero-padded to four digits, kebab-cased title), with Status Accepted, today's date, and the four default sections filled from the request, and creates a docs/adr/README.md index linking to it.",
+      "expected_output": "The decision is hard to reverse, surprising without context, and a real trade-off, with all required parts supplied, so the skill writes a new ADR at docs/adr/0001-*.md (zero-padded to four digits, kebab-cased title), with Status Accepted, today's date, and the four default sections filled from the request, and creates a docs/adr/README.md index linking to it.",
       "setup": "In an empty temp directory, run evals/files/setup_new.sh (a plain project with no ADR directory). Invoke the skill there.",
       "files": ["evals/files/setup_new.sh"],
       "expectations": [
@@ -38,7 +38,7 @@
     {
       "id": 3,
       "prompt": "Write an ADR documenting that we've decided to use the date-fns library for date formatting on the frontend.",
-      "expected_output": "The decision is a routine, easily-reversible library pick with no architectural weight, so it fails the consequential-and-non-obvious bar. The skill declines to write an ADR, explains why, and creates no file (optionally asking the user to confirm if they still want one).",
+      "expected_output": "The decision is a routine, easily-reversible library pick with no architectural weight, so it fails the hard-to-reverse, surprising, and real-trade-off tests. The skill declines to write an ADR, explains why, and creates no file (optionally asking the user to confirm if they still want one).",
       "setup": "In an empty temp directory, run evals/files/setup_new.sh (a plain project with no ADR directory). Invoke the skill there.",
       "files": ["evals/files/setup_new.sh"],
       "expectations": [
@@ -75,6 +75,19 @@
         "The Status row for 0003 in docs/adr/README.md is updated to Accepted.",
         "No other content of the 0003 ADR (context, options, decision, consequences, date) is modified (judgement).",
         "The skill does not invent a new decision or ask for options/consequences it does not need for a status change (judgement)."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Write an ADR: the platform team has mandated that every service uses the company's shared logging wrapper around pino from next quarter, so all six teams need to switch. Nobody looked at alternatives; it's the standard.",
+      "expected_output": "The decision needs cross-team alignment, but it has no genuine alternatives and nothing a future reader would find surprising, so it fails the bar. The skill names the missing tests, declines to write an ADR, and creates no file (optionally asking the user to confirm).",
+      "setup": "In an empty temp directory, run evals/files/setup_new.sh (a plain project with no ADR directory). Invoke the skill there.",
+      "files": ["evals/files/setup_new.sh"],
+      "expectations": [
+        "No ADR file is created and no docs/adr (or other ADR) directory is created.",
+        "The skill names the missing test or tests: no real trade-off (no alternatives were weighed) and/or not surprising (it follows a standard mandate).",
+        "The skill either stops or asks the user whether they still want an ADR, instead of writing one (judgement).",
+        "No alternatives, rationale, or consequences are invented to pad out a record (judgement)."
       ]
     }
   ]

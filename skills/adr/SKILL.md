@@ -22,12 +22,13 @@ Determine which operation is being requested:
 
 A **status change** needs only the target ADR and its new status — skip to Step 5.
 
-Before writing a **new** or **supersede** record, confirm the decision earns one. An ADR is worth it only when the decision is **both**:
+Before writing a **new** or **supersede** record, confirm the decision earns one. Write an ADR only when **all three** hold:
 
-- **Consequential** — it shapes the system or a quality attribute (scalability, security…), creates a long-lived constraint, or would cost days-to-weeks (not minutes) to reverse.
-- **Non-obvious** — real alternatives were on the table and the rationale needs preserving to avoid repeat debates, or the choice needs alignment across more than one team.
+- **Hard to reverse** — changing course later costs days to weeks, not minutes.
+- **Surprising without context** — a future reader would ask "why did they do it this way?"
+- **A real trade-off** — there were genuine alternatives, and this one was chosen for specific reasons.
 
-A decision that is easy to reverse, obvious, or had no real alternative fails the bar — don't document every minor choice (picking a JSON library, naming a component, following a standard pattern). If it isn't **both**, say so and stop rather than recording noise; when unsure, ask the user whether it needs an ADR rather than defaulting to writing one.
+If any is missing, name it and stop: routine choices (a JSON library, a component name, a standard pattern) get no record. Judge each test from the request and the conversation; when one can't be judged from them, ask the user.
 
 A qualifying record then needs: a title, the context and drivers, **at least two considered options**, the chosen decision, and its consequences. If any are absent from the request or the conversation, ask for them — do not invent options, rationale, or consequences.
 
