@@ -26,6 +26,11 @@
       "description": "Stage and commit changes using Conventional Commits."
     },
     {
+      "name": "design-md",
+      "source": "./skills/design-md",
+      "description": "Build a spec-valid DESIGN.md from what a project already contains, agreeing each section with you through grounded alternatives."
+    },
+    {
       "name": "design-system",
       "source": "./skills/design-system",
       "description": "Design a visual design system through an interview and rendered candidates, output as a spec-valid DESIGN.md with HTML summary pages and reference component specimens; add components to an existing one"

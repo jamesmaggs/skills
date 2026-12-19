@@ -1,0 +1,82 @@
+{
+  "skill_name": "design-md",
+  "evals": [
+    {
+      "id": 1,
+      "name": "brightwell-messy-css",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A lint-clean DESIGN.md that keeps Brightwell's teal brand colour and fonts, consolidates the eleven near-identical greys, fixes the failing hint colour, and reports every consolidation change with its original values and files.",
+      "setup": "In an empty temp directory, run evals/files/setup_brightwell.sh. design-md is user-invoked and interactive: if running headless, answer every question from the persona.",
+      "persona": "Brightwell's owner. Wants the site to feel warm and homely, but not twee or rustic-kitsch. Light mode only. WCAG AA. Keep the teal and the Fraunces + Inter pairing. Otherwise accepts the recommended alternative for each section. On voice: friendly and plain, and no exclamation marks anywhere.",
+      "files": ["evals/files/setup_brightwell.sh"],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Motion & Micro-interaction, Voice & Content Strategy, Components, Do's and Don'ts.",
+        "The `primary` colour token is #0F766E, the brand colour from src/styles/main.css.",
+        "DESIGN.md's colour tokens hold at most six distinct greys, down from the eleven in the CSS.",
+        "The typography tokens use Fraunces and Inter.",
+        "The final report lists consolidation changes with original values and their files, including #9ca3af from src/styles/main.css.",
+        "The Voice & Content Strategy section rules out exclamation marks.",
+        "Before the walkthrough, the agent told the user what it found for each section and in which files.",
+        "For sections the evidence left open, the agent offered 2–3 alternatives with a recommendation.",
+        "DESIGN.md is the only file created or changed in the project."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "tidemark-no-evidence",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A lint-clean DESIGN.md built entirely from alternatives the agent proposed, with both modes, and a report naming the sections the project gave no evidence for.",
+      "setup": "In an empty temp directory, run evals/files/setup_tidemark.sh. design-md is user-invoked and interactive: if running headless, answer every question from the persona.",
+      "persona": "Tidemark's founder, a sea swimmer. Mobile web, used on a beach before a swim, often in bright sun or at dawn. Wants it to feel calm and clear, like reading the sea, but not clinical. Light and dark modes. WCAG AA; free fonts only. For Colors and Typography picks the second alternative offered, not the recommendation; for every other section accepts the recommendation.",
+      "files": ["evals/files/setup_tidemark.sh"],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Motion & Micro-interaction, Voice & Content Strategy, Components, Do's and Don'ts.",
+        "The colour tokens define both modes: a second-mode group (`dark` or `light`) under `colors`.",
+        "For Colors, the agent offered at least two distinct palettes with hex values, and DESIGN.md uses the second one, per the persona.",
+        "The final report names the sections for which the project held no evidence.",
+        "DESIGN.md is the only file created or changed in the project."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "hearth-artefacts-only",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A lint-clean DESIGN.md whose Overview, terminology and voice come from the VOICE.md and docs/layers files, with the visual sections built from proposed alternatives.",
+      "setup": "In an empty temp directory, run evals/files/setup_hearth.sh. design-md is user-invoked and interactive: if running headless, answer every question from the persona.",
+      "persona": "Hearth's founder. Wants it friendly and cosy, but not childish. Light mode only. WCAG AA; free fonts only. Accepts the recommended alternative for every section.",
+      "files": ["evals/files/setup_hearth.sh"],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Motion & Micro-interaction, Voice & Content Strategy, Components, Do's and Don'ts.",
+        "The evidence summary names VOICE.md, docs/layers/domain.md and docs/layers/conceptual-model.md.",
+        "The Voice & Content Strategy section's Terminology uses Housemate, Chore, Rota and Swap.",
+        "The Voice & Content Strategy section takes VOICE.md's rules: sentence case, and dates like \"Tue 4 Mar\".",
+        "The Overview or Layout says housemates use it mostly on their phones, per the conceptual model.",
+        "DESIGN.md is the only file created or changed in the project."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "ledgerly-settled-tokens",
+      "prompt": "Create a DESIGN.md for this project.",
+      "expected_output": "A lint-clean DESIGN.md that carries the token file's colours, fonts, spacing and radii unchanged, with the settled sections shown for confirmation rather than offered as alternatives.",
+      "setup": "In an empty temp directory, run evals/files/setup_ledgerly.sh. design-md is user-invoked and interactive: if running headless, answer every question from the persona.",
+      "persona": "Ledgerly's founder. Wants it trustworthy and orderly, but not corporate-grey. Light mode only. WCAG AA. Confirms everything the token file defines, and accepts the recommended alternative for every open section.",
+      "files": ["evals/files/setup_ledgerly.sh"],
+      "expectations": [
+        "DESIGN.md exists in the project root.",
+        "`npx @google/design.md lint DESIGN.md` reports 0 errors and 0 warnings.",
+        "DESIGN.md has all ten `##` sections in spec order: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Motion & Micro-interaction, Voice & Content Strategy, Components, Do's and Don'ts.",
+        "Every colour in tokens/design-tokens.json appears in DESIGN.md under the same token name.",
+        "The spacing tokens are 4, 8, 16, 24 and 32px, and the typography tokens use IBM Plex Sans.",
+        "For Colors, the agent showed the token file's palette and asked the user to confirm it, offering no alternative palettes.",
+        "DESIGN.md is the only file created or changed in the project."
+      ]
+    }
+  ]
+}

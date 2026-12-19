@@ -1,0 +1,10 @@
+{
+  "name": "design-md",
+  "description": "Build a spec-valid DESIGN.md from what a project already contains, agreeing each section with you through grounded alternatives.",
+  "version": "0.1.0",
+  "author": {
+    "name": "James Maggs"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/jamesmaggs/skills"
+}
